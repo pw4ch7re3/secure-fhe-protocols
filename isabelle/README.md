@@ -24,6 +24,8 @@ isabelle build -D isabelle        # sessions FHE_Base and FHE_Security
 
 | `Games/Noise_Flooding` | IND-CPA-D game with a parametric decryption answer; locale `noise_flooding` (noise distribution smudging every admissible error by δ, invariant `good` on honest ciphertexts) | **`flood_to_sim`**: for any adversary with ≤ q oracle queries, the IND-CPA-D game with noise-flooded decryption differs by at most q·δ from the game whose decryption oracle answers "ideal value + fresh noise" without the secret key; uniform instance: δ = B/(2S+1) |
 
+| `Games/CPAD_Reduction` | multi-challenge IND-CPA (left-or-right oracle); reduction `R(A)` that forwards encryptions and simulates evaluation and decryption from public data (CryptHOL `inline`) | key-free IND-CPA-D game = mc-IND-CPA game of `R(A)` (exact, via oracle bisimulation); **`flooded_cpad_security`**: Adv^{IND-CPA-D, flooded}(A) ≤ Adv^{mc-IND-CPA}(R(A)) + q·δ |
+
 The q-query hybrid in `Base/Prob_Hybrid` also has an invariant form (`exec_gpv_sd_close_inv`, `exec_gpv_eq_inv`).
 
 ## Modelling choices to review
