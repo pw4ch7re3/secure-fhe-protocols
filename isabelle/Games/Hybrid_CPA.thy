@@ -276,10 +276,10 @@ qed
 theorem flooded_cpad_from_sc_cpa:
   assumes bound: "\<And>pk. interaction_bounded_by (\<lambda>_. True) (\<A> pk) (enat q)" and q: "0 < q"
     and lossless: "lossless_spmf (lr_run (reduction \<A>) False)"
-  shows "\<bar>spmf (cpadD_game D_flood \<A>) True - 1/2\<bar>
+  shows "\<bar>spmf (cpadD_game eval_ok D_flood \<A>) True - 1/2\<bar>
          \<le> real q / 2 * sc_dist_adv (red_hyb q (reduction \<A>)) + real q * \<delta>"
 proof -
-  have "\<bar>spmf (cpadD_game D_flood \<A>) True - 1/2\<bar> \<le> mc_cpa_advantage (reduction \<A>) + real q * \<delta>"
+  have "\<bar>spmf (cpadD_game eval_ok D_flood \<A>) True - 1/2\<bar> \<le> mc_cpa_advantage (reduction \<A>) + real q * \<delta>"
     by (rule flooded_cpad_security[OF bound])
   also have "mc_cpa_advantage (reduction \<A>) = mc_dist_adv (reduction \<A>) / 2"
     by (rule mc_cpa_advantage_conv_dist[OF lossless])

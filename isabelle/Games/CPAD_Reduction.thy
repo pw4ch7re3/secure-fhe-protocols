@@ -45,7 +45,7 @@ fun sim_callee :: "('pk \<times> ('ct \<times> 'm \<times> 'm) list) \<Rightarro
      \<Rightarrow> (('m, 'ct) cpad_answer \<times> ('pk \<times> ('ct \<times> 'm \<times> 'm) list), 'm \<times> 'm, 'ct) gpv" where
   "sim_callee (pk, L) (Q_Enc m0 m1) = Pause (m0, m1) (\<lambda>ct. Done (A_Ct ct, (pk, L @ [(ct, m0, m1)])))"
 | "sim_callee (pk, L) (Q_Eval c is) =
-     (if (\<forall>i\<in>set is. i < length L) \<and> valid_circ c (length is)
+     (if (\<forall>i\<in>set is. i < length L) \<and> valid_circ c (length is) \<and> eval_ok pk c (map (\<lambda>i. fst (L ! i)) is)
       then lift_spmf (map_spmf (\<lambda>ct. (A_Ct ct, (pk, L @ [(ct, ev c (map (\<lambda>i. fst (snd (L ! i))) is),
                                                          ev c (map (\<lambda>i. snd (snd (L ! i))) is))])))
                          (eval pk c (map (\<lambda>i. fst (L ! i)) is)))
@@ -65,7 +65,7 @@ abbreviation comb_oracle where
   "comb_oracle \<equiv> (\<lambda>(s', s) y. map_spmf (\<lambda>((x, s'), s). (x, s', s)) (exec_gpv lr_oracle (sim_callee s' y) s))"
 
 lemma comb_oracle_eq:
-  "comb_oracle (proj s) q = map_spmf (\<lambda>(a, s). (a, proj s)) (cpadD_oracle D_sim s q)"
+  "comb_oracle (proj s) q = map_spmf (\<lambda>(a, s). (a, proj s)) (cpadD_oracle eval_ok D_sim s q)"
 proof -
   obtain pk sk b L where s: "s = (pk, sk, b, L)" by (cases s)
   show ?thesis
@@ -73,30 +73,30 @@ proof -
 qed
 
 lemma rel_comb:
-  "rel_spmf (\<lambda>(a, s1') (b, s2'). a = b \<and> s1' = proj s2') (comb_oracle (proj s) q) (cpadD_oracle D_sim s q)"
+  "rel_spmf (\<lambda>(a, s1') (b, s2'). a = b \<and> s1' = proj s2') (comb_oracle (proj s) q) (cpadD_oracle eval_ok D_sim s q)"
 proof -
   have "rel_spmf (\<lambda>(a, s1') (b, s2'). a = b \<and> s1' = proj s2')
-          (map_spmf (\<lambda>(a, s). (a, proj s)) (cpadD_oracle D_sim s q)) (cpadD_oracle D_sim s q)"
+          (map_spmf (\<lambda>(a, s). (a, proj s)) (cpadD_oracle eval_ok D_sim s q)) (cpadD_oracle eval_ok D_sim s q)"
     by (simp add: spmf_rel_map split_def rel_spmf_reflI)
   then show ?thesis by (simp only: comb_oracle_eq)
 qed
 
 lemma run_reduction:
-  "run_gpv lr_oracle (reduction \<A> pk) (pk, b) = run_gpv (cpadD_oracle D_sim) (\<A> pk) (pk, sk, b, [])"
+  "run_gpv lr_oracle (reduction \<A> pk) (pk, b) = run_gpv (cpadD_oracle eval_ok D_sim) (\<A> pk) (pk, sk, b, [])"
 proof -
   have "run_gpv lr_oracle (reduction \<A> pk) (pk, b) = run_gpv comb_oracle (\<A> pk) ((pk, []), (pk, b))"
     by (simp add: reduction_def exec_gpv_map_gpv_id exec_gpv_inline spmf.map_comp o_def split_def)
-  also have "\<dots> = run_gpv (cpadD_oracle D_sim) (\<A> pk) (pk, sk, b, [])"
+  also have "\<dots> = run_gpv (cpadD_oracle eval_ok D_sim) (\<A> pk) (pk, sk, b, [])"
   proof (rule run_gpv_oracle_bisim[where X = "\<lambda>s1 s2. s1 = proj s2"])
     fix s1 s2 x
     assume s1: "s1 = proj s2"
-    show "rel_spmf (\<lambda>(a, s1') (b, s2'). a = b \<and> s1' = proj s2') (comb_oracle s1 x) (cpadD_oracle D_sim s2 x)"
+    show "rel_spmf (\<lambda>(a, s1') (b, s2'). a = b \<and> s1' = proj s2') (comb_oracle s1 x) (cpadD_oracle eval_ok D_sim s2 x)"
       unfolding s1 by (rule rel_comb)
   qed simp
   finally show ?thesis .
 qed
 
-theorem sim_game_eq_mc_cpa: "cpadD_game D_sim \<A> = mc_cpa_game (reduction \<A>)"
+theorem sim_game_eq_mc_cpa: "cpadD_game eval_ok D_sim \<A> = mc_cpa_game (reduction \<A>)"
 proof -
   have eq: "do { (b', _) \<leftarrow> exec_gpv Orc gpv s; return_spmf (b = b') } = map_spmf ((=) b) (run_gpv Orc gpv s)"
     for Orc :: "'s \<Rightarrow> 'x \<Rightarrow> ('y \<times> 's) spmf" and gpv and s and b
@@ -114,9 +114,9 @@ subsection \<open>IND-CPA implies IND-CPA-D for noise-flooded decryption\<close>
 
 theorem flooded_cpad_security:
   assumes "\<And>pk. interaction_bounded_by (\<lambda>_. True) (\<A> pk) (enat q)"
-  shows "\<bar>spmf (cpadD_game D_flood \<A>) True - 1/2\<bar> \<le> mc_cpa_advantage (reduction \<A>) + real q * \<delta>"
+  shows "\<bar>spmf (cpadD_game eval_ok D_flood \<A>) True - 1/2\<bar> \<le> mc_cpa_advantage (reduction \<A>) + real q * \<delta>"
 proof -
-  let ?a = "spmf (cpadD_game D_flood \<A>) True" and ?c = "spmf (cpadD_game D_sim \<A>) True"
+  let ?a = "spmf (cpadD_game eval_ok D_flood \<A>) True" and ?c = "spmf (cpadD_game eval_ok D_sim \<A>) True"
   have d: "\<bar>?a - ?c\<bar> \<le> real q * \<delta>" by (rule flood_to_sim[of \<A> q, OF assms])
   have "\<bar>?a - 1/2\<bar> = \<bar>(?c - 1/2) + (?a - ?c)\<bar>" by simp
   also have "\<dots> \<le> \<bar>?c - 1/2\<bar> + \<bar>?a - ?c\<bar>" by (rule abs_triangle_ineq)
