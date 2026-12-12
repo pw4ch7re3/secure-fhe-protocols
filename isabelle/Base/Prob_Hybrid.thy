@@ -187,9 +187,15 @@ text \<open>
   the final oracle state are \<open>n \<epsilon>\<close>-close.
 \<close>
 
-theorem exec_gpv_sd_close:
-  assumes O: "\<And>s x. sd_close \<epsilon> (O1 s x) (O2 s x)" and eps: "0 \<le> \<epsilon>"
-  shows "interaction_bounded_by (\<lambda>_. True) gpv (enat n)
+lemma sd_close_spmf:
+  "sd_close \<epsilon> p q \<Longrightarrow> \<bar>spmf p x - spmf q x\<bar> \<le> \<epsilon>"
+  unfolding sd_close_def spmf_conv_measure_spmf by blast
+
+theorem exec_gpv_sd_close_inv:
+  assumes O: "\<And>s x. s \<in> I \<Longrightarrow> sd_close \<epsilon> (O1 s x) (O2 s x)"
+    and pres: "\<And>s x y s'. s \<in> I \<Longrightarrow> (y, s') \<in> set_spmf (O1 s x) \<Longrightarrow> s' \<in> I"
+    and eps: "0 \<le> \<epsilon>"
+  shows "interaction_bounded_by (\<lambda>_. True) gpv (enat n) \<Longrightarrow> s \<in> I
          \<Longrightarrow> sd_close (real n * \<epsilon>) (exec_gpv O1 gpv s) (exec_gpv O2 gpv s)"
 proof (induction n arbitrary: gpv s)
   case 0
@@ -198,7 +204,7 @@ proof (induction n arbitrary: gpv s)
     apply (rule bind_spmf_cong[OF refl])
     apply (rename_tac generat, case_tac generat)
      apply simp
-    using interaction_bounded_by_IO[OF _ "0.prems"] apply (fastforce simp add: zero_enat_def[symmetric])
+    using interaction_bounded_by_IO[OF _ "0.prems"(1)] apply (fastforce simp add: zero_enat_def[symmetric])
     done
   then show ?case by (simp add: sd_close_refl)
 next
@@ -214,21 +220,46 @@ next
       case (IO out c)
       assume g: "generat \<in> set_spmf (the_gpv gpv)"
       have bound: "interaction_bounded_by (\<lambda>_. True) (c input) (enat n)" for input
-        using interaction_bounded_by_IO[OF g[unfolded IO] Suc.prems, of input]
+        using interaction_bounded_by_IO[OF g[unfolded IO] Suc.prems(1), of input]
         by (simp add: eSuc_enat[symmetric] eSuc_minus_1)
       have "sd_close (real n * \<epsilon> + \<epsilon>)
               (bind_spmf (O1 s out) (\<lambda>(x, y). exec_gpv O1 (c x) y))
               (bind_spmf (O2 s out) (\<lambda>(x, y). exec_gpv O2 (c x) y))"
-        by (rule sd_close_bind2[OF O]) (auto simp add: eps intro: Suc.IH[OF bound])
+        by (rule sd_close_bind2[OF O[OF Suc.prems(2)]])
+           (auto simp add: eps intro: Suc.IH[OF bound] pres[OF Suc.prems(2)])
       then show ?thesis using IO by (simp add: algebra_simps)
     qed
     using eps by simp
 qed
 
+corollary exec_gpv_sd_close:
+  assumes O: "\<And>s x. sd_close \<epsilon> (O1 s x) (O2 s x)" and eps: "0 \<le> \<epsilon>"
+  shows "interaction_bounded_by (\<lambda>_. True) gpv (enat n)
+         \<Longrightarrow> sd_close (real n * \<epsilon>) (exec_gpv O1 gpv s) (exec_gpv O2 gpv s)"
+  by (rule exec_gpv_sd_close_inv[where I = UNIV]) (simp_all add: O eps)
 
-lemma sd_close_spmf:
-  "sd_close \<epsilon> p q \<Longrightarrow> \<bar>spmf p x - spmf q x\<bar> \<le> \<epsilon>"
-  unfolding sd_close_def spmf_conv_measure_spmf by blast
+text \<open>With \<open>\<epsilon> = 0\<close>: oracles that agree on an invariant give identical executions.\<close>
+
+corollary exec_gpv_eq_inv:
+  assumes O: "\<And>s x. s \<in> I \<Longrightarrow> O1 s x = O2 s x"
+    and pres: "\<And>s x y s'. s \<in> I \<Longrightarrow> (y, s') \<in> set_spmf (O1 s x) \<Longrightarrow> s' \<in> I"
+    and "interaction_bounded_by (\<lambda>_. True) gpv (enat n)" "s \<in> I"
+  shows "exec_gpv O1 gpv s = exec_gpv O2 gpv s"
+proof -
+  have "sd_close (real n * 0) (exec_gpv O1 gpv s) (exec_gpv O2 gpv s)"
+  proof -
+    have O': "\<And>s x. s \<in> I \<Longrightarrow> sd_close 0 (O1 s x) (O2 s x)"
+      using O by (simp add: sd_close_refl)
+    show ?thesis by (rule exec_gpv_sd_close_inv[OF O' pres _ assms(3,4)]) simp_all
+  qed
+  note sd = this
+  show ?thesis
+  proof (rule spmf_eqI)
+    fix x
+    show "spmf (exec_gpv O1 gpv s) x = spmf (exec_gpv O2 gpv s) x"
+      using sd_close_spmf[OF sd, of x] by simp
+  qed
+qed
 
 text \<open>Consequence for games: the probability that the adversary outputs \<open>x\<close> (for
   instance \<open>True\<close>) differs by at most \<open>n \<epsilon>\<close> between the two oracles.\<close>

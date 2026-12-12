@@ -17,9 +17,14 @@ isabelle build -D isabelle        # sessions FHE_Base and FHE_Security
 | `Base/Prob_Distance` | statistical closeness `sd_close ε`, DP closeness `dp_close ε δ`, `differentially_private` on spmf | refl/sym/trans/mono, post-processing, `sd_close δ ⟷ dp_close 0 δ` both ways |
 | `Base/Prob_Hybrid` | composition of `sd_close` through `bind_spmf` | post-processing by randomised continuations, close continuations, sequential composition (ε + ε'); **q-query hybrid**: oracles that are ε-close on every query give `n·ε`-close executions for any adaptive adversary making ≤ n queries (`exec_gpv_sd_close`) |
 | `Base/Discrete_Gaussian` | `discrete_gaussian s :: int spmf`, Pr[x] ∝ exp(−πx²/s²) | normalising constant finite and ≥ 1 (via the bijection ℤ≅ℕ and a geometric bound), exact pmf formula, lossless, full support, symmetric |
+| `Base/Smudging` | `uniform_noise S` = U[−S, S] on ℤ | **smudging lemma**: SD(U + e, U) ≤ \|e\|/(2S+1) (`smudging_uniform`) |
 | `Base/FHE_Interface` | locale `fhe` (key_gen, enc, dec, eval, ideal semantics `ev`), `exact_correct δ`, `approx_correct dist B δ`, `error_simulatable ε Sim`; locales `threshold_fhe`, `multikey_fhe` | perfect ⇒ exact(0); exact(δ) ⇒ approx(B, δ); perfect ⇒ error-simulatable(0) |
 | `Base/Protocol_Syntax` | one transcript model (sender, receiver, payload); variants P1 fire-and-forget, P2 sender–receiver, P3 decryption feedback, P4 client-aided, P5 threshold, P6 multi-key, P7 scheme switching; `semi_honest_secure` | P1 output = honest evaluation experiment; P1 correct with prob ≥ 1−δ |
 | `Games/Security_Games` | IND-CPA (AFP game reused), adaptive IND-CPA-D (Li–Micciancio oracle), KR-D, circuit privacy (semi-honest and malicious receiver), DPHE (semi-honest and malicious) | IND-CPA-D ⇒ IND-CPA (exact advantage equality), DPHE closed under decryption, circuit privacy(ε) ⇒ DPHE(0, 2ε) for output-preserving adjacency, also for malicious receivers |
+
+| `Games/Noise_Flooding` | IND-CPA-D game with a parametric decryption answer; locale `noise_flooding` (noise distribution smudging every admissible error by δ, invariant `good` on honest ciphertexts) | **`flood_to_sim`**: for any adversary with ≤ q oracle queries, the IND-CPA-D game with noise-flooded decryption differs by at most q·δ from the game whose decryption oracle answers "ideal value + fresh noise" without the secret key; uniform instance: δ = B/(2S+1) |
+
+The q-query hybrid in `Base/Prob_Hybrid` also has an invariant form (`exec_gpv_sd_close_inv`, `exec_gpv_eq_inv`).
 
 ## Modelling choices to review
 

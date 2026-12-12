@@ -9,6 +9,7 @@ session FHE_Base in Base = Game_Based_Crypto +
     Prob_Distance
     Prob_Hybrid
     Discrete_Gaussian
+    Smudging
     FHE_Interface
     Protocol_Syntax
 
@@ -17,3 +18,4 @@ session FHE_Security in Games = FHE_Base +
   options [timeout = 1200]
   theories
     Security_Games
+    Noise_Flooding
