@@ -28,6 +28,8 @@ isabelle build -D isabelle        # sessions FHE_Base and FHE_Security
 
 | `Games/Hybrid_CPA` | single-challenge IND-CPA (one-shot LR oracle), hybrids H_j, reduction guessing the switching index; budgeted oracle bisimulation | **`mc_to_sc_cpa`**: Adv_dist^{mc}(A) = q · Adv_dist^{sc}(B) for A with ≤ q queries; guessing = distinguishing/2 under losslessness; **`flooded_cpad_from_sc_cpa`**: Adv^{IND-CPA-D, flooded}(A) ≤ (q/2)·Adv_dist^{sc-IND-CPA}(B) + q·δ |
 
+| `Games/LWE_Instance` | concrete scheme: Regev-style LWE encryption over Z_q with integer plaintexts, linear homomorphic evaluation, public noise/plaintext tags and the check `lwe_eval_ok` (noise budget T); instantiates `noise_flooding` with uniform flooding U[-S, S] | correctness invariant proved from the key and encryption equations (no noise lemma assumed); **`lwe_flooded_cpad`**: Adv^{IND-CPA-D, flooded}(A) ≤ (k/2)·Adv_dist^{sc-IND-CPA}(B) + k·T·m·B_e/(2S+1) for A with ≤ k queries |
+
 The q-query hybrid in `Base/Prob_Hybrid` also has an invariant form (`exec_gpv_sd_close_inv`, `exec_gpv_eq_inv`).
 
 ## Modelling choices to review
@@ -43,8 +45,9 @@ The q-query hybrid in `Base/Prob_Hybrid` also has an invariant form (`exec_gpv_s
 
 ## Not yet in this stage
 
-KL/Rényi divergence, Gaussian tail and smudging bounds, and the CKKS-specific model are the next
-pieces for the noise-flooding and DPHE proofs of stage 3.
+KL/Rényi divergence, Gaussian tail and smudging bounds, IND-CPA of the LWE instance from the
+LWE assumption (leftover hash lemma), multiplicative evaluation, and the CKKS-specific model are
+the next pieces for the noise-flooding and DPHE proofs of stage 3.
 
 ## Notes on the build machine
 
