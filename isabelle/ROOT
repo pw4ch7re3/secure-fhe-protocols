@@ -21,3 +21,19 @@ session FHE_Security in Games = FHE_Base +
     Noise_Flooding
     CPAD_Reduction
     Hybrid_CPA
+
+session FHE_DPHE in DPHE = FHE_Security +
+  description "Hwang-Min-Seo-Song (ASIACRYPT 2025): DPHE definitions and theorems, concrete security."
+  options [timeout = 2400]
+  sessions
+    FHE_Base
+    Differential_Privacy
+  theories
+    DP_Closeness
+    DPHE_Definition
+    Rounded_Laplace
+    Laplace_DPHE
+    CKKS_Sender_Privacy
+    Thm8_Counterexample
+    UC_Composition
+    CKKS_All_Adversaries
