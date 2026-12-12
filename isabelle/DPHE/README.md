@@ -35,6 +35,10 @@ hypotheses (locale assumptions or theorem premises), and each appears in the sta
 2. **Error estimation** (`eval_correct`, `err_bound` in locale `ckks_dphe`). These
    stand for the paper's Thm. 2: the evaluated ciphertext decrypts to `f(theta, x) + e`
    with `||e||_inf <= tau`. The CKKS arithmetic that proves it is not formalized here.
+   The thread "Discharge leftover assumptions" is building it (session FHE_CKKS). It notes
+   that the paper's Lemmas 4-8 need no-wraparound side conditions (e.g.
+   `||m+m'|| + E + E' < Q_l/2` for Add), and that Lemma 8's statement drops the `Err/q_l` term
+   its own proof has.
 3. **ZKAoK as its ideal functionality.** The receiver's proof of the relation
    `R_CKKS` is modelled by the sender seeing a witness `w` with `rel a st w`, so
    knowledge soundness is assumed perfect and extraction is free.
