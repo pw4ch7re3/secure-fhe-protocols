@@ -1,0 +1,17 @@
+chapter FHE
+
+session FHE_Base in Base = Game_Based_Crypto +
+  description "Probability distances, abstract FHE schemes and protocol variants P1-P7."
+  options [timeout = 1200]
+  sessions
+    CryptHOL
+  theories
+    Prob_Distance
+    FHE_Interface
+    Protocol_Syntax
+
+session FHE_Security in Games = FHE_Base +
+  description "Security games: IND-CPA, IND-CPA-D, KR-D, circuit privacy, DPHE."
+  options [timeout = 1200]
+  theories
+    Security_Games
