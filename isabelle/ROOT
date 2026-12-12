@@ -22,3 +22,10 @@ session FHE_Security in Games = FHE_Base +
     CPAD_Reduction
     Hybrid_CPA
     LWE_Instance
+    Adversary_Class
+
+session FHE_CKKS in CKKS = "HOL-Computational_Algebra" +
+  description "CKKS over Z[X]/(X^N+1): noise of homomorphic operations and circuit error estimation."
+  options [timeout = 1200]
+  theories
+    CKKS_Ring
