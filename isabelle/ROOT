@@ -20,3 +20,4 @@ session FHE_Security in Games = FHE_Base +
     Security_Games
     Noise_Flooding
     CPAD_Reduction
+    Hybrid_CPA

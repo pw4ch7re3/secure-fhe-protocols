@@ -26,6 +26,8 @@ isabelle build -D isabelle        # sessions FHE_Base and FHE_Security
 
 | `Games/CPAD_Reduction` | multi-challenge IND-CPA (left-or-right oracle); reduction `R(A)` that forwards encryptions and simulates evaluation and decryption from public data (CryptHOL `inline`) | key-free IND-CPA-D game = mc-IND-CPA game of `R(A)` (exact, via oracle bisimulation); **`flooded_cpad_security`**: Adv^{IND-CPA-D, flooded}(A) ≤ Adv^{mc-IND-CPA}(R(A)) + q·δ |
 
+| `Games/Hybrid_CPA` | single-challenge IND-CPA (one-shot LR oracle), hybrids H_j, reduction guessing the switching index; budgeted oracle bisimulation | **`mc_to_sc_cpa`**: Adv_dist^{mc}(A) = q · Adv_dist^{sc}(B) for A with ≤ q queries; guessing = distinguishing/2 under losslessness; **`flooded_cpad_from_sc_cpa`**: Adv^{IND-CPA-D, flooded}(A) ≤ (q/2)·Adv_dist^{sc-IND-CPA}(B) + q·δ |
+
 The q-query hybrid in `Base/Prob_Hybrid` also has an invariant form (`exec_gpv_sd_close_inv`, `exec_gpv_eq_inv`).
 
 ## Modelling choices to review
