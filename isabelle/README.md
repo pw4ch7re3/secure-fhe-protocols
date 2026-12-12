@@ -15,6 +15,8 @@ isabelle build -D isabelle        # sessions FHE_Base and FHE_Security
 | Theory | What it defines | Proved results |
 |---|---|---|
 | `Base/Prob_Distance` | statistical closeness `sd_close ε`, DP closeness `dp_close ε δ`, `differentially_private` on spmf | refl/sym/trans/mono, post-processing, `sd_close δ ⟷ dp_close 0 δ` both ways |
+| `Base/Prob_Hybrid` | composition of `sd_close` through `bind_spmf` | post-processing by randomised continuations, close continuations, sequential composition (ε + ε'); **q-query hybrid**: oracles that are ε-close on every query give `n·ε`-close executions for any adaptive adversary making ≤ n queries (`exec_gpv_sd_close`) |
+| `Base/Discrete_Gaussian` | `discrete_gaussian s :: int spmf`, Pr[x] ∝ exp(−πx²/s²) | normalising constant finite and ≥ 1 (via the bijection ℤ≅ℕ and a geometric bound), exact pmf formula, lossless, full support, symmetric |
 | `Base/FHE_Interface` | locale `fhe` (key_gen, enc, dec, eval, ideal semantics `ev`), `exact_correct δ`, `approx_correct dist B δ`, `error_simulatable ε Sim`; locales `threshold_fhe`, `multikey_fhe` | perfect ⇒ exact(0); exact(δ) ⇒ approx(B, δ); perfect ⇒ error-simulatable(0) |
 | `Base/Protocol_Syntax` | one transcript model (sender, receiver, payload); variants P1 fire-and-forget, P2 sender–receiver, P3 decryption feedback, P4 client-aided, P5 threshold, P6 multi-key, P7 scheme switching; `semi_honest_secure` | P1 output = honest evaluation experiment; P1 correct with prob ≥ 1−δ |
 | `Games/Security_Games` | IND-CPA (AFP game reused), adaptive IND-CPA-D (Li–Micciancio oracle), KR-D, circuit privacy (semi-honest and malicious receiver), DPHE (semi-honest and malicious) | IND-CPA-D ⇒ IND-CPA (exact advantage equality), DPHE closed under decryption, circuit privacy(ε) ⇒ DPHE(0, 2ε) for output-preserving adjacency, also for malicious receivers |
@@ -32,9 +34,8 @@ isabelle build -D isabelle        # sessions FHE_Base and FHE_Security
 
 ## Not yet in this stage
 
-Discrete Gaussian distribution, KL/Rényi divergence and the multi-query (hybrid) composition
-for IND-CPA-D are the next pieces; they are needed for the CKKS noise-flooding/DPHE proofs
-of stage 3.
+KL/Rényi divergence, Gaussian tail and smudging bounds, and the CKKS-specific model are the next
+pieces for the noise-flooding and DPHE proofs of stage 3.
 
 ## Notes on the build machine
 

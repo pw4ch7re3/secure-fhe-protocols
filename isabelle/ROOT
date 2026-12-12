@@ -7,6 +7,8 @@ session FHE_Base in Base = Game_Based_Crypto +
     CryptHOL
   theories
     Prob_Distance
+    Prob_Hybrid
+    Discrete_Gaussian
     FHE_Interface
     Protocol_Syntax
 
