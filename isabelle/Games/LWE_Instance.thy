@@ -19,21 +19,16 @@ text \<open>A ciphertext carries its LWE pair \<open>(u, v)\<close> and two publ
 
 datatype lwe_ct = LCt (ct_u: "nat \<Rightarrow> int") (ct_v: int) (ct_t: int) (ct_mu: int)
 
-locale lwe_scheme =
-  fixes n mdim :: nat
-    and q Be M T S :: int
-    and err :: "(nat \<Rightarrow> int) spmf"
-  assumes params: "M + T * (int mdim * Be) < q div 2"
-    and T_ge: "1 \<le> T" and Be_nonneg: "0 \<le> Be" and M_nonneg: "0 \<le> M" and S_nonneg: "0 \<le> S"
-    and err_bound: "\<lbrakk> e \<in> set_spmf err; i < mdim \<rbrakk> \<Longrightarrow> \<bar>e i\<bar> \<le> Be"
+text \<open>The parts shared by the LWE-based schemes: decryption by rounding, linear
+  evaluation with tags, the admissibility check and the invariant. \<open>E0\<close> bounds the noise of
+  a fresh ciphertext, \<open>M\<close> the plaintexts, \<open>T\<close> the noise budget and \<open>S\<close> the flooding width.\<close>
+
+locale lwe_core =
+  fixes n :: nat
+    and q M T S E0 :: int
+  assumes params: "M + T * E0 < q div 2"
+    and T_ge: "1 \<le> T" and M_nonneg: "0 \<le> M" and S_nonneg: "0 \<le> S" and E0_nonneg: "0 \<le> E0"
 begin
-
-text \<open>Noise of a fresh ciphertext is at most \<open>E0 = mdim \<cdot> Be\<close>.\<close>
-
-definition E0 :: int where "E0 = int mdim * Be"
-
-lemma E0_nonneg: "0 \<le> E0"
-  using Be_nonneg by (simp add: E0_def)
 
 definition dot :: "(nat \<Rightarrow> int) \<Rightarrow> (nat \<Rightarrow> int) \<Rightarrow> int" where
   "dot u s = (\<Sum>j<n. u j * s j)"
@@ -44,7 +39,7 @@ definition centered :: "int \<Rightarrow> int" where
 lemma q_pos: "0 < q"
 proof -
   have "0 \<le> M + T * E0" using M_nonneg T_ge E0_nonneg by simp
-  then have "0 < q div 2" using params by (simp add: E0_def)
+  then have "0 < q div 2" using params by simp
   then show ?thesis by simp
 qed
 
@@ -59,22 +54,7 @@ proof -
   finally show ?thesis by (simp add: centered_def)
 qed
 
-subsection \<open>Key generation, encryption, decryption, evaluation\<close>
-
-definition lwe_key_gen :: "(((nat \<Rightarrow> nat \<Rightarrow> int) \<times> (nat \<Rightarrow> int)) \<times> (nat \<Rightarrow> int)) spmf" where
-  "lwe_key_gen = do {
-     A \<leftarrow> spmf_of_set (PiE {..<mdim} (\<lambda>_. PiE {..<n} (\<lambda>_. {0..<q})));
-     s \<leftarrow> spmf_of_set (PiE {..<n} (\<lambda>_. {0..<q}));
-     e \<leftarrow> err;
-     return_spmf ((A, \<lambda>i. ((\<Sum>j<n. A i j * s j) + e i) mod q), s) }"
-
-definition bits :: "(nat \<Rightarrow> int) set" where
-  "bits = PiE {..<mdim} (\<lambda>_. {0, 1})"
-
-definition lwe_enc :: "(nat \<Rightarrow> nat \<Rightarrow> int) \<times> (nat \<Rightarrow> int) \<Rightarrow> int \<Rightarrow> lwe_ct spmf" where
-  "lwe_enc pk m = map_spmf (\<lambda>r. LCt (\<lambda>j. (\<Sum>i<mdim. r i * fst pk i j) mod q)
-                                     (((\<Sum>i<mdim. r i * snd pk i) + m) mod q) 1 M)
-                     (spmf_of_set bits)"
+subsection \<open>Decryption and evaluation\<close>
 
 definition lwe_dec :: "(nat \<Rightarrow> int) \<Rightarrow> lwe_ct \<Rightarrow> int" where
   "lwe_dec s ct = centered (ct_v ct - dot (ct_u ct) s)"
@@ -85,7 +65,7 @@ definition lin :: "int list \<Rightarrow> lwe_ct list \<Rightarrow> lwe_ct" wher
                   (\<Sum>i<length c. \<bar>c ! i\<bar> * ct_t (cts ! i))
                   (\<Sum>i<length c. \<bar>c ! i\<bar> * ct_mu (cts ! i))"
 
-definition lwe_eval :: "(nat \<Rightarrow> nat \<Rightarrow> int) \<times> (nat \<Rightarrow> int) \<Rightarrow> int list \<Rightarrow> lwe_ct list \<Rightarrow> lwe_ct spmf" where
+definition lwe_eval :: "'pk \<Rightarrow> int list \<Rightarrow> lwe_ct list \<Rightarrow> lwe_ct spmf" where
   "lwe_eval pk c cts = return_spmf (lin c cts)"
 
 definition lwe_ev :: "int list \<Rightarrow> int list \<Rightarrow> int" where
@@ -100,7 +80,7 @@ definition lwe_valid_circ :: "int list \<Rightarrow> nat \<Rightarrow> bool" whe
 text \<open>The public admissibility check: the noise and plaintext tags of the result stay
   within the decryption budget.\<close>
 
-definition lwe_eval_ok :: "(nat \<Rightarrow> nat \<Rightarrow> int) \<times> (nat \<Rightarrow> int) \<Rightarrow> int list \<Rightarrow> lwe_ct list \<Rightarrow> bool" where
+definition lwe_eval_ok :: "'pk \<Rightarrow> int list \<Rightarrow> lwe_ct list \<Rightarrow> bool" where
   "lwe_eval_ok pk c cts \<longleftrightarrow> ct_t (lin c cts) \<le> T \<and> ct_mu (lin c cts) + T * E0 < q div 2"
 
 subsection \<open>Flooding parameters and the invariant\<close>
@@ -111,78 +91,14 @@ definition lwe_small :: "int \<Rightarrow> bool" where
 definition lwe_delta :: real where
   "lwe_delta = real_of_int (T * E0) / real_of_int (2 * S + 1)"
 
-definition lwe_good :: "(nat \<Rightarrow> nat \<Rightarrow> int) \<times> (nat \<Rightarrow> int) \<Rightarrow> (nat \<Rightarrow> int) \<Rightarrow> lwe_ct \<Rightarrow> int \<Rightarrow> bool" where
+definition lwe_good :: "'pk \<Rightarrow> (nat \<Rightarrow> int) \<Rightarrow> lwe_ct \<Rightarrow> int \<Rightarrow> bool" where
   "lwe_good pk s ct m \<longleftrightarrow>
      \<bar>m\<bar> \<le> ct_mu ct \<and> 0 \<le> ct_t ct \<and> ct_t ct \<le> T \<and> ct_mu ct + T * E0 < q div 2 \<and>
      (\<exists>e. \<bar>e\<bar> \<le> ct_t ct * E0 \<and> [ct_v ct - dot (ct_u ct) s = m + e] (mod q))"
 
-lemma key_gen_support:
-  assumes "(pk, s) \<in> set_spmf lwe_key_gen"
-  obtains e where "\<And>i. i < mdim \<Longrightarrow> \<bar>e i\<bar> \<le> Be"
-    and "snd pk = (\<lambda>i. ((\<Sum>j<n. fst pk i j * s j) + e i) mod q)"
-proof -
-  from assms obtain A e where "e \<in> set_spmf err"
-    and "pk = (A, \<lambda>i. ((\<Sum>j<n. A i j * s j) + e i) mod q)"
-    by (auto simp add: lwe_key_gen_def)
-  then show ?thesis by (intro that[of e]) (auto simp add: err_bound)
-qed
-
 lemma dot_mod_cong:
   "[dot (\<lambda>j. X j mod q) s = dot X s] (mod q)"
   unfolding dot_def by (intro cong_sum cong_mult) (simp_all add: cong_mod_left)
-
-lemma good_enc:
-  assumes key: "(pk, s) \<in> set_spmf lwe_key_gen" and m: "lwe_valid_plain m"
-    and ct: "ct \<in> set_spmf (lwe_enc pk m)"
-  shows "lwe_good pk s ct m"
-proof -
-  obtain e where e: "\<And>i. i < mdim \<Longrightarrow> \<bar>e i\<bar> \<le> Be"
-    and b: "snd pk = (\<lambda>i. ((\<Sum>j<n. fst pk i j * s j) + e i) mod q)"
-    using key_gen_support[OF key] by blast
-  obtain r where r: "r \<in> bits"
-    and ct_eq: "ct = LCt (\<lambda>j. (\<Sum>i<mdim. r i * fst pk i j) mod q)
-                          (((\<Sum>i<mdim. r i * snd pk i) + m) mod q) 1 M"
-  proof -
-    have "finite bits" by (simp add: bits_def finite_PiE)
-    with ct show ?thesis using that by (auto simp add: lwe_enc_def)
-  qed
-  define A where "A = fst pk"
-  have r01: "\<And>i. i < mdim \<Longrightarrow> r i \<in> {0, 1}"
-    using r by (auto simp add: bits_def PiE_def Pi_def)
-  define err_sum where "err_sum = (\<Sum>i<mdim. r i * e i)"
-  have "\<bar>err_sum\<bar> \<le> (\<Sum>i<mdim. \<bar>r i * e i\<bar>)"
-    unfolding err_sum_def by (rule sum_abs)
-  also have "\<dots> \<le> (\<Sum>i<mdim. Be)"
-  proof (rule sum_mono)
-    fix i assume "i \<in> {..<mdim}"
-    then have "i < mdim" by simp
-    then show "\<bar>r i * e i\<bar> \<le> Be" using r01[of i] e[of i] by auto
-  qed
-  also have "\<dots> = E0" by (simp add: E0_def)
-  finally have err_le: "\<bar>err_sum\<bar> \<le> 1 * E0" by simp
-  have "[ct_v ct - dot (ct_u ct) s
-         = ((\<Sum>i<mdim. r i * ((\<Sum>j<n. A i j * s j) + e i)) + m) - dot (\<lambda>j. \<Sum>i<mdim. r i * A i j) s] (mod q)"
-  proof -
-    have "[ct_v ct = (\<Sum>i<mdim. r i * ((\<Sum>j<n. A i j * s j) + e i)) + m] (mod q)"
-      unfolding ct_eq b A_def by (simp add: cong_mod_left) (intro cong_add cong_sum cong_mult; simp add: cong_mod_left)
-    moreover have "[dot (ct_u ct) s = dot (\<lambda>j. \<Sum>i<mdim. r i * A i j) s] (mod q)"
-      unfolding ct_eq A_def by (simp add: dot_mod_cong)
-    ultimately show ?thesis by (rule cong_diff)
-  qed
-  also have "((\<Sum>i<mdim. r i * ((\<Sum>j<n. A i j * s j) + e i)) + m) - dot (\<lambda>j. \<Sum>i<mdim. r i * A i j) s
-             = m + err_sum"
-  proof -
-    have "dot (\<lambda>j. \<Sum>i<mdim. r i * A i j) s = (\<Sum>i<mdim. r i * (\<Sum>j<n. A i j * s j))"
-      unfolding dot_def by (simp add: sum_distrib_left sum_distrib_right sum.swap[of _ "{..<n}"] mult.assoc)
-    then show ?thesis
-      by (simp add: err_sum_def distrib_left sum.distrib)
-  qed
-  finally have cong: "[ct_v ct - dot (ct_u ct) s = m + err_sum] (mod q)" .
-  have "M + T * E0 < q div 2" using params by (simp add: E0_def)
-  then show ?thesis
-    using m cong err_le T_ge
-    by (auto simp add: lwe_good_def lwe_valid_plain_def ct_eq intro!: exI[of _ err_sum])
-qed
 
 lemma good_eval:
   assumes c: "lwe_valid_circ c (length cts)" and ok: "lwe_eval_ok pk c cts"
@@ -257,6 +173,102 @@ lemma delta_nonneg: "0 \<le> lwe_delta"
 lemma smudge: "lwe_small e \<Longrightarrow> sd_close lwe_delta (map_spmf (\<lambda>u. e + u) (uniform_noise S)) (uniform_noise S)"
   unfolding lwe_delta_def lwe_small_def by (rule smudge_uniform_bounded[OF S_nonneg])
 
+end
+
+section \<open>Regev-style encryption with binary randomness\<close>
+
+locale lwe_scheme =
+  fixes n mdim :: nat
+    and q Be M T S :: int
+    and err :: "(nat \<Rightarrow> int) spmf"
+  assumes lwe_params: "M + T * (int mdim * Be) < q div 2"
+    and lwe_T_ge: "1 \<le> T" and Be_nonneg: "0 \<le> Be" and lwe_M_nonneg: "0 \<le> M"
+    and lwe_S_nonneg: "0 \<le> S"
+    and err_bound: "\<lbrakk> e \<in> set_spmf err; i < mdim \<rbrakk> \<Longrightarrow> \<bar>e i\<bar> \<le> Be"
+begin
+
+sublocale lwe_core n q M T S "int mdim * Be"
+  using lwe_params lwe_T_ge Be_nonneg lwe_M_nonneg lwe_S_nonneg by unfold_locales simp_all
+
+subsection \<open>Key generation and encryption\<close>
+
+definition lwe_key_gen :: "(((nat \<Rightarrow> nat \<Rightarrow> int) \<times> (nat \<Rightarrow> int)) \<times> (nat \<Rightarrow> int)) spmf" where
+  "lwe_key_gen = do {
+     A \<leftarrow> spmf_of_set (PiE {..<mdim} (\<lambda>_. PiE {..<n} (\<lambda>_. {0..<q})));
+     s \<leftarrow> spmf_of_set (PiE {..<n} (\<lambda>_. {0..<q}));
+     e \<leftarrow> err;
+     return_spmf ((A, \<lambda>i. ((\<Sum>j<n. A i j * s j) + e i) mod q), s) }"
+
+definition bits :: "(nat \<Rightarrow> int) set" where
+  "bits = PiE {..<mdim} (\<lambda>_. {0, 1})"
+
+definition lwe_enc :: "(nat \<Rightarrow> nat \<Rightarrow> int) \<times> (nat \<Rightarrow> int) \<Rightarrow> int \<Rightarrow> lwe_ct spmf" where
+  "lwe_enc pk m = map_spmf (\<lambda>r. LCt (\<lambda>j. (\<Sum>i<mdim. r i * fst pk i j) mod q)
+                                     (((\<Sum>i<mdim. r i * snd pk i) + m) mod q) 1 M)
+                     (spmf_of_set bits)"
+
+lemma key_gen_support:
+  assumes "(pk, s) \<in> set_spmf lwe_key_gen"
+  obtains e where "\<And>i. i < mdim \<Longrightarrow> \<bar>e i\<bar> \<le> Be"
+    and "snd pk = (\<lambda>i. ((\<Sum>j<n. fst pk i j * s j) + e i) mod q)"
+proof -
+  from assms obtain A e where "e \<in> set_spmf err"
+    and "pk = (A, \<lambda>i. ((\<Sum>j<n. A i j * s j) + e i) mod q)"
+    by (auto simp add: lwe_key_gen_def)
+  then show ?thesis by (intro that[of e]) (auto simp add: err_bound)
+qed
+
+lemma good_enc:
+  assumes key: "(pk, s) \<in> set_spmf lwe_key_gen" and m: "lwe_valid_plain m"
+    and ct: "ct \<in> set_spmf (lwe_enc pk m)"
+  shows "lwe_good pk s ct m"
+proof -
+  obtain e where e: "\<And>i. i < mdim \<Longrightarrow> \<bar>e i\<bar> \<le> Be"
+    and b: "snd pk = (\<lambda>i. ((\<Sum>j<n. fst pk i j * s j) + e i) mod q)"
+    using key_gen_support[OF key] by blast
+  obtain r where r: "r \<in> bits"
+    and ct_eq: "ct = LCt (\<lambda>j. (\<Sum>i<mdim. r i * fst pk i j) mod q)
+                          (((\<Sum>i<mdim. r i * snd pk i) + m) mod q) 1 M"
+  proof -
+    have "finite bits" by (simp add: bits_def finite_PiE)
+    with ct show ?thesis using that by (auto simp add: lwe_enc_def)
+  qed
+  define A where "A = fst pk"
+  have r01: "\<And>i. i < mdim \<Longrightarrow> r i \<in> {0, 1}"
+    using r by (auto simp add: bits_def PiE_def Pi_def)
+  define err_sum where "err_sum = (\<Sum>i<mdim. r i * e i)"
+  have "\<bar>err_sum\<bar> \<le> (\<Sum>i<mdim. \<bar>r i * e i\<bar>)"
+    unfolding err_sum_def by (rule sum_abs)
+  also have "\<dots> \<le> (\<Sum>i<mdim. Be)"
+  proof (rule sum_mono)
+    fix i assume "i \<in> {..<mdim}"
+    then have "i < mdim" by simp
+    then show "\<bar>r i * e i\<bar> \<le> Be" using r01[of i] e[of i] by auto
+  qed
+  finally have err_le: "\<bar>err_sum\<bar> \<le> 1 * (int mdim * Be)" by simp
+  have "[ct_v ct - dot (ct_u ct) s
+         = ((\<Sum>i<mdim. r i * ((\<Sum>j<n. A i j * s j) + e i)) + m) - dot (\<lambda>j. \<Sum>i<mdim. r i * A i j) s] (mod q)"
+  proof -
+    have "[ct_v ct = (\<Sum>i<mdim. r i * ((\<Sum>j<n. A i j * s j) + e i)) + m] (mod q)"
+      unfolding ct_eq b A_def by (simp add: cong_mod_left) (intro cong_add cong_sum cong_mult; simp add: cong_mod_left)
+    moreover have "[dot (ct_u ct) s = dot (\<lambda>j. \<Sum>i<mdim. r i * A i j) s] (mod q)"
+      unfolding ct_eq A_def by (simp add: dot_mod_cong)
+    ultimately show ?thesis by (rule cong_diff)
+  qed
+  also have "((\<Sum>i<mdim. r i * ((\<Sum>j<n. A i j * s j) + e i)) + m) - dot (\<lambda>j. \<Sum>i<mdim. r i * A i j) s
+             = m + err_sum"
+  proof -
+    have "dot (\<lambda>j. \<Sum>i<mdim. r i * A i j) s = (\<Sum>i<mdim. r i * (\<Sum>j<n. A i j * s j))"
+      unfolding dot_def by (simp add: sum_distrib_left sum_distrib_right sum.swap[of _ "{..<n}"] mult.assoc)
+    then show ?thesis
+      by (simp add: err_sum_def distrib_left sum.distrib)
+  qed
+  finally have cong: "[ct_v ct - dot (ct_u ct) s = m + err_sum] (mod q)" .
+  show ?thesis
+    using params m cong err_le T_ge
+    by (auto simp add: lwe_good_def lwe_valid_plain_def ct_eq intro!: exI[of _ err_sum])
+qed
+
 subsection \<open>The scheme is an instance of the noise-flooding framework\<close>
 
 sublocale nf: noise_flooding lwe_key_gen lwe_enc lwe_dec lwe_eval lwe_ev lwe_valid_plain
@@ -275,7 +287,7 @@ theorem lwe_flooded_cpad:
          \<le> real k / 2 * nf.sc_dist_adv (nf.red_hyb k (nf.reduction \<A>))
            + real k * (real_of_int (T * int mdim * Be) / real_of_int (2 * S + 1))"
   using nf.flooded_cpad_from_sc_cpa[OF bound k lossless]
-  by (simp add: lwe_delta_def E0_def mult.assoc)
+  by (simp add: lwe_delta_def mult.assoc)
 
 end
 
