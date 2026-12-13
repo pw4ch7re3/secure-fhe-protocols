@@ -25,8 +25,13 @@ lemma space_lap_measure [simp]: "space (lap_measure b) = UNIV"
   by (simp add: lap_measure_def)
 
 lemma singleton_null_lap_measure: "{a} \<in> null_sets (lap_measure b)"
-  unfolding lap_measure_def
-  by (subst null_sets_density_iff) (auto intro: AE_mp[OF AE_lborel_singleton[of a]])
+proof -
+  have m: "(\<lambda>x. ennreal (laplace_density b 0 x)) \<in> borel_measurable lborel" by measurable
+  have "AE x in lborel. x \<in> {a} \<longrightarrow> ennreal (laplace_density b 0 x) = 0"
+    using AE_lborel_singleton[of a] by eventually_elim auto
+  then show ?thesis
+    unfolding lap_measure_def null_sets_density_iff[OF m] by simp
+qed
 
 lemma emeasure_lap_atMost:
   "0 < b \<Longrightarrow> emeasure (lap_measure b) {..a} = ennreal (laplace_CDF b 0 a)"
@@ -71,8 +76,10 @@ lemma emeasure_rlap_singleton:
   assumes b: "0 < b"
   shows "emeasure (rlap_measure b) {k} = ennreal (rlap_mass b k)"
 proof -
+  have r: "round x = k \<longleftrightarrow> x \<in> {..<real_of_int k + 1/2} - {..<real_of_int k - 1/2}" for x :: real
+    unfolding round_eq_iff by auto
   have pre: "round -` {k} \<inter> space (lap_measure b) = {..<real_of_int k + 1/2} - {..<real_of_int k - 1/2}"
-    by (auto simp: round_eq_iff)
+    by (simp only: set_eq_iff vimage_singleton_eq Int_iff space_lap_measure mem_Collect_eq UNIV_I simp_thms r)
   have "emeasure (rlap_measure b) {k} = emeasure (lap_measure b) ({..<real_of_int k + 1/2} - {..<real_of_int k - 1/2})"
     unfolding rlap_measure_def by (subst emeasure_distr) (simp_all add: pre)
   also have "\<dots> = emeasure (lap_measure b) {..<real_of_int k + 1/2} - emeasure (lap_measure b) {..<real_of_int k - 1/2}"
@@ -182,14 +189,24 @@ lemma rlap_mass_a:
     and "rlap_mass b 1 = (a - 1 / a) / 2 / (a * a)"
     and "exp (1 / b) = a * a"
 proof -
-  have m: "exp (- 1 / (2 * b)) = 1 / a" by (simp add: a_def exp_minus field_simps)
+  have a0: "0 < a" by (simp add: a_def)
+  have "exp (- 1 / (2 * b)) * a = 1"
+    unfolding a_def by (simp add: exp_add[symmetric])
+  then have m: "exp (- 1 / (2 * b)) = 1 / a"
+    using a0 by (simp add: field_simps)
   show "rlap_mass b 0 = 1 - 1 / a" using b by (simp add: rlap_mass_closed m)
   show "k \<noteq> 0 \<Longrightarrow> rlap_mass b k = (a - 1 / a) / 2 * exp (- \<bar>real_of_int k\<bar> / b)"
-    using b by (simp add: rlap_mass_closed m a_def)
-  show aa: "exp (1 / b) = a * a" unfolding a_def by (simp add: exp_add[symmetric])
-  have "exp (- 1 / b) = 1 / (a * a)" using aa by (simp add: exp_minus field_simps)
+    using b by (simp add: rlap_mass_closed m a_def[symmetric])
+  have h: "1 / b = 1 / (2 * b) + 1 / (2 * b)" using b by (simp add: field_simps)
+  show aa: "exp (1 / b) = a * a" unfolding a_def by (subst h) (simp only: exp_add)
+  have "exp (- \<bar>real_of_int (1::int)\<bar> / b) * exp (1 / b) = 1"
+    by (simp add: exp_add[symmetric])
+  then have e: "exp (- \<bar>real_of_int (1::int)\<bar> / b) = 1 / (a * a)"
+    using aa a0 by (simp add: field_simps)
+  have "rlap_mass b 1 = (a - 1 / a) / 2 * exp (- \<bar>real_of_int (1::int)\<bar> / b)"
+    using b by (simp only: rlap_mass_closed one_neq_zero if_False m a_def[symmetric])
   then show "rlap_mass b 1 = (a - 1 / a) / 2 / (a * a)"
-    using b by (simp add: rlap_mass_closed m a_def)
+    by (simp only: e) simp
 qed
 
 lemma rlap_mass_step_pos:
