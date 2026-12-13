@@ -22,3 +22,4 @@ session FHE_Security in Games = FHE_Base +
     CPAD_Reduction
     Hybrid_CPA
     LWE_Instance
+    LWE_LP
