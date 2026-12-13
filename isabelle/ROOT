@@ -39,3 +39,4 @@ session FHE_HintRLWE in HintRLWE = FHE_Base +
     Quad_Form
     NS_Smoothing
     DGauss
+    Conv
