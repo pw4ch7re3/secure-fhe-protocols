@@ -1,4 +1,4 @@
-(*  Title:      Extraction.thy
+(*  Title:      Witness_Extraction.thy
     S4: what kind of extraction the repaired sender-privacy theorem needs.
 
     knowledge_sound below is the hypothesis used for the protocol with a concrete argument
@@ -13,7 +13,7 @@
        be used: whoever sees the proof then computes a valid witness.
 *)
 
-theory Extraction
+theory Witness_Extraction
   imports FHE_Base.Prob_Hybrid
 begin
 

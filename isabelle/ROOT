@@ -55,7 +55,8 @@ session FHE_KeyAttack in KeyAttack = FHE_Security +
     No_Relation_Fix
     Bounded_Hint
     Rounding_Mismatch
-    Extraction
+    Witness_Extraction
+    Trapdoor_Extraction
     RO_Instantiation
     RO_Tightness
     RO_Receiver
