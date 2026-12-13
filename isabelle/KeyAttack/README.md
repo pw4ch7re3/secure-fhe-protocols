@@ -47,6 +47,6 @@ The session's parent is FHE_Security. From FHE_DPHE it loads only `DP_Closeness`
 isabelle build -d <AFP>/thys -d isabelle FHE_KeyAttack
 ```
 
-Status (2026-12-13, Isabelle2026): all six theories check. `DPHE_Definition.thy` needs
-the instantiation `advM = advM` in the last step of `composition_CDP_DPHE`; the check was
-run with that one-line change applied.
+Status (2026-12-13, Isabelle2026): `isabelle build -d isabelle FHE_KeyAttack` finishes
+with all six theories checked. The rest of FHE_DPHE (Laplace theories and later) is not
+needed and was not yet building at that date.
