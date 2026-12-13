@@ -30,6 +30,7 @@ session FHE_Security in Games = FHE_Base +
     LWE_Gauss_BC
     Adversary_Class
     LP_Adversary_Class
+    GSW_Core
 
 session FHE_CKKS in CKKS = "HOL-Computational_Algebra" +
   description "CKKS over Z[X]/(X^N+1): noise of homomorphic operations and circuit error estimation."
