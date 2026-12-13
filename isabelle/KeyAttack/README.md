@@ -36,14 +36,19 @@ every key with a known trapdoor.
 | `CKKS_UC.thy` | The repaired CKKS protocol of FHE_DPHE is a case of the locale `compiler` (sublocale `gc`), and its re-randomisation advantage equals the adaptive Hint-RLWE advantage of the reduction `red` (`gc_rr_adv`). Locale `ckks_uc` adds setup key, witness encryption and proof check: `ckks_uc_sender_private` (every adversary, simulator fixed before the environment, slack `e^eps * (Hint-RLWE advantage + soundness error)`), `ckks_uc_dp_prediction` (the paper's Theorem 9 for this protocol) |
 | `UC_Receiver.thy` | Receiver's privacy of the proof-carrying protocol (`uc_receiver_private`): the sender's view for two inputs differs by at most two zero-knowledge advantages, two IND-CPA advantages (adversary knows the simulation trapdoor) and one statement-hiding advantage, each for an explicit reduction (`zkA`, `cpaA`, `hideA`). `honest_no_abort`: with a complete proof system the honest run equals the run without proofs |
 | `UC_Sessions.thy` | Sequential composition by the hybrid argument (`sessions_close`): `k` sessions run by a stateful, adaptive environment are `k eps`-close with slack `beta * sum_{i<k} e^(i eps)`. Instance for the UC-style protocol with a fresh setup per session, both directions (`uc_sessions`, `uc_sessions'`) |
+| `L2_Attack.thy` | V1 in its l2 form. Each coefficient of `g r0 + f r3` is a weighted sum of the 2N noise coefficients (`coeff_lin`), and the squared weights add up to `||g||_2^2 + ||f||_2^2` (`red_monom_mult`, `wt_sq_sum`: negacyclic multiplication is a signed permutation). For independent bounded noise with mean zero, Hoeffding's inequality (`weighted_hoeffding`) gives the failure bound `2 N exp(-q1^2 / (8 B^2 (||g||_2^2 + ||f||_2^2)))` (`not_small_le`, `l2_attack_hit`, `l2_attack_miss`) |
 
 ## What is and is not proved
 
 * Proved without `sorry`, `oops` or `axiomatization`. The attack theorems have no
   hardness assumption: they are unconditional.
-* The recovery condition is stated with the l1 norm of the trapdoor and a sup-norm bound
-  on the Gaussians. The sharper l2 / sub-Gaussian form
-  `sigma * beta * sqrt(ln(2N/delta)/pi) < q1/2` is not formalized.
+* `Ring_Attack.thy` states the recovery condition with the l1 norm of the trapdoor and a
+  sup-norm bound on discrete Gaussians. `L2_Attack.thy` has the l2 form for bounded noise
+  with mean zero (centred binomial, uniform on an interval, truncated Gaussian), with
+  Hoeffding's constant: failure at most delta when
+  `B * sqrt(2 ln(2N/delta)) * ||(g, f)||_2 <= q1/2`. The sub-Gaussian form for the
+  untruncated discrete Gaussian (`sigma / sqrt(pi)` in place of `B * sqrt 2`) needs the
+  moment generating function of the discrete Gaussian and is not formalized.
 * The evaluation result `c1 theta` is an arbitrary function of the sender's input. The
   theorems need two inputs whose `c1` differ in R_q0; `const_cong_dvd` shows that
   constants that differ modulo q0 qualify. A full CKKS `Eval` in the ring is not modelled
@@ -78,5 +83,5 @@ isabelle build -d <AFP>/thys -d isabelle FHE_KeyAttack
 ```
 
 Status (2026-12-13, Isabelle2026): `isabelle build -d isabelle FHE_KeyAttack` finishes
-with all twenty theories checked. `CKKS_UC` loads `CKKS_Sender_Privacy` of FHE_DPHE, which
+with all twenty-one theories checked. `CKKS_UC` loads `CKKS_Sender_Privacy` of FHE_DPHE, which
 builds as well.
