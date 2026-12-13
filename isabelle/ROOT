@@ -37,3 +37,4 @@ session FHE_HintRLWE in HintRLWE = FHE_Base +
     Poisson_Gauss_Bound
     Lattice_Sums
     Quad_Form
+    NS_Smoothing
