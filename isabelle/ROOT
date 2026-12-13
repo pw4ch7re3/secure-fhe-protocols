@@ -22,6 +22,7 @@ session FHE_Security in Games = FHE_Base +
     CPAD_Reduction
     Hybrid_CPA
     LWE_Instance
+    LWE_LP
     Adversary_Class
 
 session FHE_CKKS in CKKS = "HOL-Computational_Algebra" +
