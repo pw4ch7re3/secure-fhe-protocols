@@ -35,6 +35,7 @@ session FHE_CKKS in CKKS = "HOL-Computational_Algebra" +
     CKKS_Aut
     CKKS_Circuit
     CKKS_RNS
+    CKKS_Scale
 
 session FHE_PIOP_Alg in PIOP = "HOL-Computational_Algebra" +
   description "Algebra behind the PIOPs: univariate sum check / zero test (Lemmas 1, 2), batching, norm decompositions."
