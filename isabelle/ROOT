@@ -108,3 +108,11 @@ session FHE_HintRLWE in HintRLWE = FHE_Base +
     Hint_RLWE
     Negacyclic
     Hint_Ring
+
+session FHE_DPHE_RLWE in DPHE_Inst = FHE_DPHE +
+  description "The repaired CKKS protocol of FHE_DPHE with Hint-RLWE replaced by RLWE (Theorem 1)."
+  options [timeout = 1200]
+  sessions
+    FHE_HintRLWE
+  theories
+    Hint_Instance

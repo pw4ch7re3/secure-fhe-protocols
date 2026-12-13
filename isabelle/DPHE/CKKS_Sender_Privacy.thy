@@ -438,17 +438,21 @@ qed
 text \<open>In the form of Definition 11 (for the dummy adversary; Theorem 6 of the paper
   extends this to all adversaries).\<close>
 
-corollary sender_private_repaired:
-  "dm.sender_private \<epsilon> (\<lambda>_ Z \<theta> D. exp \<epsilon> * hint_adv (red \<theta> Z D))"
-  unfolding dm.sender_private_def
-proof (intro allI exI conjI)
-  fix Z \<theta>
+lemma repaired_close:
+  shows "cdp_close \<epsilon> (\<lambda>D. exp \<epsilon> * hint_adv (red \<theta> Z D)) (real_exec \<theta> Z) (dm.ideal_exec \<theta> () Z)"
+    and "cdp_close \<epsilon> (\<lambda>D. exp \<epsilon> * hint_adv (red \<theta> Z D)) (dm.ideal_exec \<theta> () Z) (real_exec \<theta> Z)"
+proof -
   show "cdp_close \<epsilon> (\<lambda>D. exp \<epsilon> * hint_adv (red \<theta> Z D)) (real_exec \<theta> Z) (dm.ideal_exec \<theta> () Z)"
     by (rule cdp_close_mono[OF sender_privacy_dummy(1)])
        (simp_all add: hint_adv_def mult_le_cancel_right1 less_imp_le[OF \<epsilon>])
   show "cdp_close \<epsilon> (\<lambda>D. exp \<epsilon> * hint_adv (red \<theta> Z D)) (dm.ideal_exec \<theta> () Z) (real_exec \<theta> Z)"
     by (rule sender_privacy_dummy(2))
 qed
+
+corollary sender_private_repaired:
+  "dm.sender_private \<epsilon> (\<lambda>_ Z \<theta> D. exp \<epsilon> * hint_adv (red \<theta> Z D))"
+  unfolding dm.sender_private_def
+  by (intro allI exI[where x = "()"] conjI repaired_close)
 
 end
 
