@@ -56,6 +56,7 @@ session FHE_KeyAttack in KeyAttack = FHE_Security +
     Bounded_Hint
     Rounding_Mismatch
     Extraction
+    RO_Instantiation
 
 session FHE_RoundNoise in RoundNoise = FHE_Security +
   description "Repair (B) of the output mismatch in Theorem 8: M = round(f + t) with real f and real Laplace noise."
