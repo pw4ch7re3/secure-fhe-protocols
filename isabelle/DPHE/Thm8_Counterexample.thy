@@ -44,15 +44,15 @@ proof -
   also have "\<dots> \<le> (\<integral>\<^sup>+ n. ennreal (r ^ nat T * r ^ n) \<partial>count_space UNIV)"
   proof (rule nn_integral_mono)
     fix n :: nat
-    have "spmf (discrete_gaussian s) (T + int n) \<le> rho s (T + int n)"
-      using gauss_norm_ge_1[OF s] rho_nonneg[of s "T + int n"]
-      by (simp add: spmf_discrete_gaussian[OF s] divide_le_eq_1 div_by_1 divide_le_cancel le_divide_eq_1
-          divide_right_mono[of _ _ 1, simplified] order_trans[OF divide_left_mono[of 1 "gauss_norm s"]])
+    have "rho s (T + int n) / gauss_norm s \<le> rho s (T + int n) / 1"
+      using gauss_norm_ge_1[OF s] rho_nonneg[of s "T + int n"] by (intro divide_left_mono) auto
+    then have "spmf (discrete_gaussian s) (T + int n) \<le> rho s (T + int n)"
+      by (simp add: spmf_discrete_gaussian[OF s])
     also have "\<dots> \<le> r ^ nat \<bar>T + int n\<bar>"
       unfolding r_def using T by (intro rho_le_geometric s) simp_all
     also have "nat \<bar>T + int n\<bar> = nat T + n" using T by simp
     finally show "ennreal (spmf (discrete_gaussian s) (T + int n)) \<le> ennreal (r ^ nat T * r ^ n)"
-      by (simp add: power_add)
+      by (intro ennreal_leI) (simp add: power_add)
   qed
   also have "\<dots> = ennreal (\<Sum>n. r ^ nat T * r ^ n)"
     using r by (subst nn_integral_count_space_nat) (intro suminf_ennreal2 summable_mult summable_geometric, simp_all)
@@ -69,7 +69,7 @@ proof -
   have "{k. T \<le> \<bar>k\<bar>} = {T..} \<union> uminus ` {T..}" by (auto simp: image_iff intro: exI[where x = "- _"])
   then have "prob (discrete_gaussian s) {k. T \<le> \<bar>k\<bar>}
              \<le> prob (discrete_gaussian s) {T..} + prob (discrete_gaussian s) (uminus ` {T..})"
-    by (simp add: measure_spmf.finite_measure_subadditive)
+    using measure_Un_le[of "{T..}" "measure_spmf (discrete_gaussian s)" "uminus ` {T..}"] by simp
   also have "prob (discrete_gaussian s) (uminus ` {T..}) = prob (discrete_gaussian s) {T..}"
   proof -
     have "prob (discrete_gaussian s) (uminus ` {T..}) = prob (map_spmf uminus (discrete_gaussian s)) {T..}"
