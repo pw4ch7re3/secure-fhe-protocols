@@ -21,17 +21,22 @@ the paper's Definition 11, which is formalized here.
 | `Thm8_Counterexample.thy` | Paper's protocol with ek1 chosen by the receiver: the ek1 = 0 attack, `no_simulator`, and `paper_thm8_fails` (no simulator achieves the claimed bound) |
 | `UC_Composition.thy` | Thm. 6 (dummy adversary completeness) and Thm. 7 (subprotocol composition) |
 | `CKKS_All_Adversaries.thy` | Thm. 6 applied to the repaired protocol: sender privacy against all adversaries |
+| `ZK_Knowledge_Soundness.thy` | The repaired protocol with a concrete argument of knowledge (verifier `V`, extractor `Ext`, error `kappa`) in place of the ideal F_ZKAoK; identical-until-bad lemma; `sender_private_zk` with slack `exp eps * (hint_adv + kappa)` |
 
 ## Explicit assumptions
 
 Nothing is left as `sorry`, `oops` or `axiomatization`. The theorems take the following as
 hypotheses (locale assumptions or theorem premises), and each appears in the statement:
 
-1. **Adaptive Hint-RLWE** (`hint_game`, `hint_adv`). The bound is stated as
-   `exp eps * hint_adv (red theta Z D)` for an explicit reduction `red`. Unlike the
-   paper's Def. 2, the hint coefficients are chosen after seeing the uniform `a`, because
-   the receiver picks its secret key after seeing the CRS. Whether this adaptive variant
-   is as hard as standard Hint-RLWE is open.
+1. **Adaptive Hint-RLWE with bounded coefficients** (`hint_game`, `hint_adv`). The bound is
+   stated as `exp eps * hint_adv (red theta Z D)` for an explicit reduction `red`. Unlike
+   the paper's Def. 2, the hint coefficients are chosen after seeing the uniform `a`,
+   because the receiver picks its secret key after seeing the CRS. The coefficients must
+   satisfy a norm bound, the locale parameter `ok` (Hint-RLWE is false for unbounded
+   coefficients); the game replaces coefficients outside the bound by `(0, 0)`, and the
+   locale assumes `rel_ok` (the relation enforces the bound) and `ok0`. Whether this
+   adaptive variant is as hard as standard Hint-RLWE is open; it is kept as an explicit
+   hardness assumption (project decision, 2026-12-13).
 2. **Error estimation** (`eval_correct`, `err_bound` in locale `ckks_dphe`). These
    stand for the paper's Thm. 2: the evaluated ciphertext decrypts to `f(theta, x) + e`
    with `||e||_inf <= tau`. The CKKS arithmetic that proves it is not formalized here.
@@ -39,9 +44,17 @@ hypotheses (locale assumptions or theorem premises), and each appears in the sta
    that the paper's Lemmas 4-8 need no-wraparound side conditions (e.g.
    `||m+m'|| + E + E' < Q_l/2` for Add), and that Lemma 8's statement drops the `Err/q_l` term
    its own proof has.
-3. **ZKAoK as its ideal functionality.** The receiver's proof of the relation
-   `R_CKKS` is modelled by the sender seeing a witness `w` with `rel a st w`, so
-   knowledge soundness is assumed perfect and extraction is free.
+3. **Argument of knowledge.** In `CKKS_Sender_Privacy.thy` the receiver's proof of
+   `R_CKKS` is modelled by F_ZKAoK (the sender sees a witness `w` with `rel a st w`).
+   `ZK_Knowledge_Soundness.thy` replaces it by a concrete verifier `V` and the hypothesis
+   `knowledge_sound rel V Z1 (Ext Z1) (kappa Z1)`: witness-extended emulation. The
+   extractor gets the receiver's whole first stage, so it may rewind it; it must
+   reproduce its output exactly and add a witness, and `kappa` bounds the probability that
+   `V` accepts without a valid witness. Because the simulator runs `Ext` on the
+   environment's first stage, `sender_private_zk` is a **stand-alone** sender-privacy
+   statement (a simulator per environment), not the UC-style Def. 11. A concrete
+   instantiation (three-move public-coin argument with special soundness, error
+   `1/|challenge set|`) is `rewinding_knowledge_sound` in `KeyAttack/Extraction.thy`.
 4. **Thm. 6 and 7 composition hypotheses.** `dummy_adversary_complete` takes the
    absorption equations (`absorb_real`, `absorb_ideal`) relating a composed environment to
    the real and ideal executions; `subprotocol_composition` takes UC emulation
@@ -59,10 +72,14 @@ hypotheses (locale assumptions or theorem premises), and each appears in the sta
 * **Usefulness tail (App. D.6)**: the correct bound is `N exp(-eps a / (N tau))`, not
   `1/2 exp(...)`; `paper_usefulness_bound_fails` gives a counterexample (N = 1).
 * **Thm. 5**: the concrete slack is `d1 (1 + e^(e1+e2)) + e^e1 dM`.
+* **Rounding (App. D)**: with the plaintext semantics `m/q` of rescaling, `f` is not
+  integral and `M = f + round(t)` does not match the protocol's output. This session uses
+  repair (A): integral rescale semantics, so `f :: int list` (see `KeyAttack/Rounding_Mismatch.thy`;
+  repair (B), `M = round(f + t)`, is in session `FHE_RoundNoise`).
 
 ## Build
 
 ```
-isabelle build -d <AFP>/thys -D isabelle      # or: -b FHE_DPHE
+isabelle build -d <AFP>/thys -d isabelle FHE_DPHE
 ```
 Needs AFP `Differential_Privacy` and `Game_Based_Crypto`.
