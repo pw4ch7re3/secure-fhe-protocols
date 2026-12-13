@@ -110,6 +110,7 @@ session FHE_KeyAttack in KeyAttack = FHE_Security +
     RO_Tightness
     RO_Receiver
     General_Impossibility
+    General_Compiler
 
 session FHE_RoundNoise in RoundNoise = FHE_Security +
   description "Repair (B) of the output mismatch in Theorem 8: M = round(f + t) with real f and real Laplace noise."
