@@ -35,6 +35,9 @@ isabelle build -D isabelle        # sessions FHE_Base and FHE_Security
 | `Games/LWE_Gauss` | the Lindner–Peikert scheme with discrete Gaussian flooding D_{ℤ,σ} of decryptions (locale `lp_gauss`) | **`lp_gauss_flooded_cpad`**: Adv^{IND-CPA-D, flooded}(A) ≤ (k/2)·(four LWE advantages) + k·√(exp(2π(T·E0)²/σ²) − 1) |
 | `Games/Flooding_BC` | noise flooding with a per-query BC bound β instead of a statistical-distance bound δ (context `noise_flooding`) | **`flood_to_sim_bc`**: \|flooded − simulated\| ≤ 2√(1 − β^{2q}); **`flooded_cpad_from_sc_cpa_bc`**; Gaussian loss ≤ 2√(2πqB²/s²) (`gauss_bc_loss`) |
 | `Games/LWE_Gauss_BC` | the same scheme analysed with the Bhattacharyya coefficient | **`lp_gauss_flooded_cpad_sqrt`**: Adv ≤ (k/2)·(four LWE advantages) + 2·√(2πk·(T·E0)²/σ²), i.e. the flooding loss grows with √k instead of k |
+| `Games/GSW_Core` | GSW-style ciphertext matrices over Z_q with t^T C = m·t^T G + e; gadget matrix and binary decomposition; addition and multiplication C1·G⁻¹(C2) | **`ggood_mul`**: noise \|m1\|·E2 + N·E1 (N = (n+1)·l); **`good_evalc`**: invariant for arbitrary addition/multiplication circuits with public noise tags; **`gdec_good`** |
+| `Games/GSW_LP` | the GSW scheme on Lindner–Peikert keys (each column an LP encryption of 0, plaintext on the gadget); no evaluation key, so no circular-security assumption | `gsw_good_enc`, `gsw_good_eval`, `gsw_good_small`; Gaussian noise-flooding instance `gf` |
+| `Games/GSW_CPA` | IND-CPA from decision LWE: one LWE hop for the key, then N column hybrids (one LWE instance each); uniform columns hide m·G | **`gsw_sc_cpa`**; **`gsw_flooded_cpad`**: Adv^{IND-CPA-D} ≤ (k/2)·(2 + 2N LWE advantages) + 2·√(2πk·Emax²/σ²) for add/mul circuits |
 
 The q-query hybrid in `Base/Prob_Hybrid` also has an invariant form (`exec_gpv_sd_close_inv`, `exec_gpv_eq_inv`).
 
@@ -52,7 +55,7 @@ The q-query hybrid in `Base/Prob_Hybrid` also has an invariant form (`exec_gpv_s
 ## Not yet in this stage
 
 Rényi divergence (multiplicative, not additive, loss), IND-CPA of the Regev instance (it needs the leftover hash lemma; the
-Lindner–Peikert instance avoids it), multiplicative evaluation, and the CKKS-specific model are
+Lindner–Peikert instance avoids it), bootstrapping, and the CKKS-specific model are
 the next pieces for the noise-flooding and DPHE proofs of stage 3.
 
 ## Notes on the build machine

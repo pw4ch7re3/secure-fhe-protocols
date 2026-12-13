@@ -59,7 +59,7 @@ section \<open>The GSW algebra\<close>
 
 locale gsw_core =
   fixes n l :: nat and q :: int
-  assumes q_pos: "0 < q" and q_bits: "q \<le> 2 ^ l" and l_pos: "0 < l"
+  assumes gq_pos: "0 < q" and q_bits: "q \<le> 2 ^ l" and l_pos: "0 < l"
 begin
 
 abbreviation nw :: nat where "nw \<equiv> Suc n * l"
@@ -107,8 +107,8 @@ proof -
     using i by simp
   also have "\<dots> = C (i, j) mod q"
   proof (rule bits_sum)
-    show "0 \<le> C (i, j) mod q" using q_pos by simp
-    show "C (i, j) mod q < 2 ^ l" using pos_mod_bound[OF q_pos, of "C (i, j)"] q_bits by linarith
+    show "0 \<le> C (i, j) mod q" using gq_pos by simp
+    show "C (i, j) mod q < 2 ^ l" using pos_mod_bound[OF gq_pos, of "C (i, j)"] q_bits by linarith
   qed
   finally show ?thesis .
 qed
@@ -269,7 +269,7 @@ proof -
   have "(x + q div 2) mod q = (y + q div 2) mod q"
     using assms(1) by (metis cong_add cong_def cong_refl)
   also have "(y + q div 2) mod q = y + q div 2"
-    using assms(2) q_pos by (intro mod_pos_pos_trivial) linarith+
+    using assms(2) gq_pos by (intro mod_pos_pos_trivial) linarith+
   finally show ?thesis by (simp add: gcentered_def)
 qed
 
