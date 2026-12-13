@@ -15,7 +15,7 @@ lemma lossless_lp_key_gen:
   using q_pos by (simp add: lp_key_gen_def unif_mat_def PiE_eq_empty_iff)
 
 lemma lossless_lp_enc [simp]: "lossless_spmf (lp_enc pk m)"
-  using lossless_rand by (simp add: lp_enc_def lp_rand_def)
+  using lossless_lp_rand by (simp add: lp_enc_def)
 
 theorem lp_flooded_cpad_full:
   assumes bound: "\<And>pk. interaction_bounded_by (\<lambda>_. True) (\<A> pk) (enat k)"

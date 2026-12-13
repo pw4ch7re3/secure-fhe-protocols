@@ -13,6 +13,9 @@ theory Adversary_Class
   imports LWE_Instance
 begin
 
+lemma finite_PiE_simp [simp]: "finite I \<Longrightarrow> (\<forall>i\<in>I. finite (S i)) \<Longrightarrow> finite (PiE I S)"
+  by (auto intro: finite_PiE)
+
 section \<open>The adversary class for IND-CPA-D\<close>
 
 context fhe
@@ -179,7 +182,8 @@ proof unfold_locales
   fix e i
   assume "e \<in> set_spmf (unif_err mdim Be)" "i < mdim"
   moreover have "finite (PiE {..<mdim} (\<lambda>_. {- Be..Be}))" by simp
-  ultimately show "\<bar>e i\<bar> \<le> Be" by (auto simp add: unif_err_def PiE_iff)
+  ultimately have "e i \<in> {- Be..Be}" by (auto simp add: unif_err_def PiE_iff)
+  then show "\<bar>e i\<bar> \<le> Be" by (simp add: abs_le_iff)
 qed (use params T_ge Be_nonneg M_nonneg S_nonneg in auto)
 
 context lwe_scheme_unif
