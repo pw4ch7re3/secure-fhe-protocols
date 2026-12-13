@@ -33,3 +33,9 @@ session FHE_CKKS in CKKS = "HOL-Computational_Algebra" +
     CKKS_Aut
     CKKS_Circuit
     CKKS_RNS
+
+session FHE_PIOP in PIOP = "HOL-Computational_Algebra" +
+  description "Polynomial IOP building blocks: univariate sum check and zero test."
+  options [timeout = 1200]
+  theories
+    Univariate_Checks
