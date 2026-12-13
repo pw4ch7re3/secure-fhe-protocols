@@ -1,0 +1,44 @@
+# Session FHE_KeyAttack: the trapdoor-key attack on the CKKS DPHE protocol
+
+Machine-checked vulnerability theorems for the protocol Pi_CKKS (Fig. 7) of Hwang, Min,
+Seo, Song, "On the Security and Privacy of CKKS-based Homomorphic Evaluation Protocols"
+(ASIACRYPT 2025, ePrint 2025/382), for every ring dimension N.
+
+The flaw: the relation R_CKKS (Fig. 8) checks `ek0 + s*ek1 = e_ek` and norm bounds, but
+puts no condition on `ek1`. The proof of Theorem 8 (App. D.6) uses Hint-RLWE with `ek1`
+as its uniform public element. A malicious receiver chooses `ek1`.
+
+`Thm8_Counterexample.thy` in session FHE_DPHE proves the failure for N = 1 and ek1 = 0.
+This session proves it in R = Z[X]/(X^N + 1) for every N, every evaluation function and
+every key with a known trapdoor.
+
+## Files
+
+| File | Content |
+|---|---|
+| `Leak_Attack.thy` | Scheme-independent. The stand-alone game SP-IND (`spind_adv`) and its relation to Def. 11 (`sender_private_imp_spind`). A message that leaks with probability 1 - delta loses SP-IND for every epsilon (`leak_spind_adv`, V4), admits no simulator (`leak_no_simulator`, V3) and is not a DP prediction (`leak_not_dp_prediction`, V5) |
+| `Trapdoor_Algebra.thy` | The algebra of the attack in any commutative ring (`trapdoor_recovers`, V1): from `f*ek1 = g` in R_Q1, `f` invertible in R_q0 and `g*r0 + f*r3` small, the receiver computes `c1` in R_q0 |
+| `Negacyclic.thy` | Z[X]/(X^N + 1) as integer polynomials with the canonical reduction `red` (existence and uniqueness of the representative below degree N). Product bound `red_mult_bnd`: the coefficients of `g*r` are at most `l1 g` times the sup norm of `r` |
+| `Ring_Attack.thy` | The protocol's second ciphertext component in the ring with discrete Gaussian `r0`, `r3`. `attack_hit`, `attack_miss`: recovery fails with probability at most `2 N Pr[|DG| > B]` when `2 (l1 f + l1 g) B < q1`. Then `attack_spind`, `attack_no_simulator`, `attack_not_dp_prediction` |
+| `No_Relation_Fix.thy` | V6: for any relation and any honest witness computation that uses only the mask, a key with mask from another distribution passes with the honest probability minus the advantage of an explicit distinguisher (`no_relation_excludes_trapdoor`) |
+
+## What is and is not proved
+
+* Proved without `sorry`, `oops` or `axiomatization`. The attack theorems have no
+  hardness assumption: they are unconditional.
+* The recovery condition is stated with the l1 norm of the trapdoor and a sup-norm bound
+  on the Gaussians. The sharper l2 / sub-Gaussian form
+  `sigma * beta * sqrt(ln(2N/delta)/pi) < q1/2` is not formalized.
+* The evaluation result `c1 theta` is an arbitrary function of the sender's input. The
+  theorems need two inputs whose `c1` differ in R_q0; `const_cong_dvd` shows that
+  constants that differ modulo q0 qualify. A full CKKS `Eval` in the ring is not modelled
+  here (the N = 1 file has one).
+* `No_Relation_Fix.thy` is a reduction statement. Whether NTRU keys `g/f` are hard to
+  tell from uniform at the paper's parameters (large Q1, possibly overstretched) is a
+  separate, concrete-cost question and is not addressed.
+
+## Build
+
+```
+isabelle build -d <AFP>/thys -d isabelle FHE_KeyAttack
+```
