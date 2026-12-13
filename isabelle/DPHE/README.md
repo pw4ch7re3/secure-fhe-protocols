@@ -54,7 +54,7 @@ hypotheses (locale assumptions or theorem premises), and each appears in the sta
    environment's first stage, `sender_private_zk` is a **stand-alone** sender-privacy
    statement (a simulator per environment), not the UC-style Def. 11. A concrete
    instantiation (three-move public-coin argument with special soundness, error
-   `1/|challenge set|`) is `rewinding_knowledge_sound` in `KeyAttack/Extraction.thy`.
+   `1/|challenge set|`) is `rewinding_knowledge_sound` in `KeyAttack/Witness_Extraction.thy`.
 4. **Thm. 6 and 7 composition hypotheses.** `dummy_adversary_complete` takes the
    absorption equations (`absorb_real`, `absorb_ideal`) relating a composed environment to
    the real and ideal executions; `subprotocol_composition` takes UC emulation
