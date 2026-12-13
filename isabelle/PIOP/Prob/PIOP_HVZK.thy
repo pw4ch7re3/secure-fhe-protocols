@@ -385,10 +385,25 @@ proof -
   ultimately show ?thesis by simp
 qed
 
-theorem ip_hvzk:
+definition ip_sim_inner :: "'a circ \<Rightarrow> 'a \<Rightarrow> 'a \<Rightarrow> 'a list \<Rightarrow> ('a \<times> 'a list \<times> 'a \<times> 'a \<times> 'a) pmf" where
+  "ip_sim_inner C \<beta> \<alpha> es = map_pmf (\<lambda>(R, y).
+     let \<mu> = of_nat N * coeff R 0; r = R div [:0, 1:]
+     in (\<mu>, es, y, (y + \<beta> * evalV C (\<lambda>i _. es ! i) \<alpha> - poly r \<alpha> * \<alpha> - \<mu> / of_nat N) / poly zH \<alpha>,
+         poly r \<alpha>)) (pair_pmf (upoly N) U)"
+
+lemma ip_sim_alt: "ip_sim C k D \<beta> \<alpha> = bind_pmf (replicate_pmf k U) (ip_sim_inner C \<beta> \<alpha>)"
+  unfolding ip_sim_def ip_sim_inner_def by (rule refl)
+
+text \<open>For fixed encodings, the \<open>\<Pi>\<^sub>I\<^sub>P\<close> view depends on the witness only through the
+  oracle answers at \<open>\<alpha>\<close>.\<close>
+
+lemma ip_inner:
   assumes true: "(\<Sum>h\<in>H. evalV C a h) = 0" and vars: "vars_lt C k"
     and DN: "N \<le> D" and \<alpha>: "\<alpha> \<in> chal"
-  shows "ip_view C k a D \<beta> \<alpha> = ip_sim C k D \<beta> \<alpha>"
+  shows "map_pmf (\<lambda>g. let ah = (\<lambda>i. renc (a i) (\<rho>s ! i)); f = g + smult \<beta> (evalP C ah)
+     in ((\<Sum>h\<in>H. poly g h), map (\<lambda>i. poly (ah i) \<alpha>) [0..<k], poly g \<alpha>,
+         poly (f div zH) \<alpha>, poly (f mod zH div [:0, 1:]) \<alpha>)) (upoly (Suc D))
+     = ip_sim_inner C \<beta> \<alpha> (map (\<lambda>i. poly (renc (a i) (\<rho>s ! i)) \<alpha>) [0..<k])"
 proof -
   define E where "E = Ecd (evalV C a)"
   have E0: "coeff E 0 = 0"
@@ -405,7 +420,7 @@ proof -
      = (let es = map (\<lambda>i. poly (renc (a i) (\<rho>s ! i)) \<alpha>) [0..<k]; R = g mod zH + smult \<beta> E;
             y = poly g \<alpha>; \<mu> = of_nat N * coeff R 0; r = R div [:0, 1:]
         in (\<mu>, es, y, (y + \<beta> * evalV C (\<lambda>i _. es ! i) \<alpha> - poly r \<alpha> * \<alpha> - \<mu> / of_nat N) / poly zH \<alpha>,
-            poly r \<alpha>))" for \<rho>s g
+            poly r \<alpha>))" for g
   proof -
     let ?ah = "\<lambda>i. renc (a i) (\<rho>s ! i)"
     let ?c = "evalP C ?ah" and ?f = "g + smult \<beta> (evalP C ?ah)"
@@ -473,13 +488,15 @@ proof -
       unfolding qa num ..
     show ?thesis unfolding Let_def mu fmod q4 by (rule refl)
   qed
-  have "ip_view C k a D \<beta> \<alpha> = bind_pmf (replicate_pmf k (upoly N)) (\<lambda>\<rho>s.
-          map_pmf (\<lambda>(R, y). let es = map (\<lambda>i. poly (renc (a i) (\<rho>s ! i)) \<alpha>) [0..<k];
+  have "map_pmf (\<lambda>g. let ah = (\<lambda>i. renc (a i) (\<rho>s ! i)); f = g + smult \<beta> (evalP C ah)
+     in ((\<Sum>h\<in>H. poly g h), map (\<lambda>i. poly (ah i) \<alpha>) [0..<k], poly g \<alpha>,
+         poly (f div zH) \<alpha>, poly (f mod zH div [:0, 1:]) \<alpha>)) (upoly (Suc D))
+        = map_pmf (\<lambda>(R, y). let es = map (\<lambda>i. poly (renc (a i) (\<rho>s ! i)) \<alpha>) [0..<k];
             \<mu> = of_nat N * coeff R 0; r = R div [:0, 1:]
             in (\<mu>, es, y, (y + \<beta> * evalV C (\<lambda>i _. es ! i) \<alpha> - poly r \<alpha> * \<alpha> - \<mu> / of_nat N) / poly zH \<alpha>,
                 poly r \<alpha>))
-          (map_pmf (\<lambda>(R, y). (R + smult \<beta> E, y)) (map_pmf (\<lambda>g. (g mod zH, poly g \<alpha>)) (upoly (Suc D)))))"
-    unfolding ip_view_def view by (simp add: pmf.map_comp comp_def Let_def)
+          (map_pmf (\<lambda>(R, y). (R + smult \<beta> E, y)) (map_pmf (\<lambda>g. (g mod zH, poly g \<alpha>)) (upoly (Suc D))))"
+    unfolding view by (simp add: pmf.map_comp comp_def Let_def)
   also have "map_pmf (\<lambda>g. (g mod zH, poly g \<alpha>)) (upoly (Suc D)) = pair_pmf (upoly N) U"
   proof -
     have "Suc D = (Suc D - N) + N" using DN by simp
@@ -491,17 +508,27 @@ proof -
     moreover have "(\<lambda>(R, y). (R + smult \<beta> E, y)) = map_prod (\<lambda>p. p + smult \<beta> E) id" by auto
     ultimately show ?thesis by (simp add: map_pair shift_upoly)
   qed
-  also have "bind_pmf (replicate_pmf k (upoly N)) (\<lambda>\<rho>s. map_pmf (\<lambda>(R, y).
-            let es = map (\<lambda>i. poly (renc (a i) (\<rho>s ! i)) \<alpha>) [0..<k]; \<mu> = of_nat N * coeff R 0;
-                r = R div [:0, 1:]
+  also have "map_pmf (\<lambda>(R, y). let es = map (\<lambda>i. poly (renc (a i) (\<rho>s ! i)) \<alpha>) [0..<k];
+            \<mu> = of_nat N * coeff R 0; r = R div [:0, 1:]
             in (\<mu>, es, y, (y + \<beta> * evalV C (\<lambda>i _. es ! i) \<alpha> - poly r \<alpha> * \<alpha> - \<mu> / of_nat N) / poly zH \<alpha>,
-                poly r \<alpha>)) (pair_pmf (upoly N) U))
-        = bind_pmf (map_pmf (\<lambda>\<rho>s. map (\<lambda>i. poly (renc (a i) (\<rho>s ! i)) \<alpha>) [0..<k]) (replicate_pmf k (upoly N)))
-            (\<lambda>es. map_pmf (\<lambda>(R, y). let \<mu> = of_nat N * coeff R 0; r = R div [:0, 1:]
-              in (\<mu>, es, y, (y + \<beta> * evalV C (\<lambda>i _. es ! i) \<alpha> - poly r \<alpha> * \<alpha> - \<mu> / of_nat N) / poly zH \<alpha>,
-                  poly r \<alpha>)) (pair_pmf (upoly N) U))"
-    by (simp add: bind_map_pmf Let_def)
-  also have "\<dots> = ip_sim C k D \<beta> \<alpha>" by (simp add: eval_rencs[OF \<alpha>] ip_sim_def)
+                poly r \<alpha>)) (pair_pmf (upoly N) U)
+        = ip_sim_inner C \<beta> \<alpha> (map (\<lambda>i. poly (renc (a i) (\<rho>s ! i)) \<alpha>) [0..<k])"
+    by (simp add: ip_sim_inner_def Let_def)
+  finally show ?thesis .
+qed
+
+theorem ip_hvzk:
+  assumes true: "(\<Sum>h\<in>H. evalV C a h) = 0" and vars: "vars_lt C k"
+    and DN: "N \<le> D" and \<alpha>: "\<alpha> \<in> chal"
+  shows "ip_view C k a D \<beta> \<alpha> = ip_sim C k D \<beta> \<alpha>"
+proof -
+  have "ip_view C k a D \<beta> \<alpha> = bind_pmf (replicate_pmf k (upoly N))
+          (\<lambda>\<rho>s. ip_sim_inner C \<beta> \<alpha> (map (\<lambda>i. poly (renc (a i) (\<rho>s ! i)) \<alpha>) [0..<k]))"
+    unfolding ip_view_def ip_inner[OF true vars DN \<alpha>] by (rule refl)
+  also have "\<dots> = bind_pmf (map_pmf (\<lambda>\<rho>s. map (\<lambda>i. poly (renc (a i) (\<rho>s ! i)) \<alpha>) [0..<k])
+          (replicate_pmf k (upoly N))) (ip_sim_inner C \<beta> \<alpha>)"
+    by (simp add: bind_map_pmf)
+  also have "\<dots> = ip_sim C k D \<beta> \<alpha>" by (simp add: eval_rencs[OF \<alpha>] ip_sim_alt)
   finally show ?thesis .
 qed
 
