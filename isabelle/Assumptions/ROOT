@@ -8,3 +8,4 @@ session FHE_Assumptions = Game_Based_Crypto +
     Evk_Security_SK
     RLWE_Receiver
     CKKS_Receiver
+    CKKS_Receiver_Privacy
