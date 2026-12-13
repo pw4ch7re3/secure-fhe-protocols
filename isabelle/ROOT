@@ -41,3 +41,4 @@ session FHE_HintRLWE in HintRLWE = FHE_Base +
     DGauss
     Conv
     Hint_Cond
+    Hint_Split
