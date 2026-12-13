@@ -139,7 +139,7 @@ proof -
                     "\<And>Z \<theta>. cdp_close \<epsilon>1 (adv A Z \<theta>) (ideal_exec \<theta> S Z) (real_exec \<theta> A Z)"
     using sp unfolding sender_private_def by blast
   show ?thesis
-    by (rule real_exec_cdp_close[OF S(1) S(2), where BM = "\<lambda>_. \<delta>M"])
+    by (rule real_exec_cdp_close[OF S(1) S(2), where BM = "\<lambda>_. \<delta>M" and advM = advM])
        (use Mdp a Mbnd dM in \<open>auto simp: dp_prediction_def\<close>)
 qed
 

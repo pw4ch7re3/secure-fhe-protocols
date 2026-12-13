@@ -443,7 +443,8 @@ lemma prob_sequence_spmf_exists_le:
   "prob (sequence_spmf ps) {ys. \<exists>y\<in>set ys. P y} \<le> (\<Sum>p\<leftarrow>ps. prob p {y. P y})"
 proof (induction ps)
   case Nil
-  then show ?case by simp
+  have "[] \<notin> {ys. \<exists>y\<in>set ys. P y}" by simp
+  then show ?case by (simp add: measure_spmf_return_spmf measure_return)
 next
   case (Cons p ps)
   let ?E = "{ys. \<exists>y\<in>set ys. P y}"
@@ -452,7 +453,7 @@ next
     by (simp add: sequence_spmf_Cons measure_map_spmf pre)
   also have "\<dots> \<le> prob (pair_spmf p (sequence_spmf ps)) ({y. P y} \<times> UNIV)
                   + prob (pair_spmf p (sequence_spmf ps)) (UNIV \<times> ?E)"
-    by (rule measure_spmf.finite_measure_subadditive) simp_all
+    by (rule measure_Un_le) simp_all
   also have "\<dots> = prob p {y. P y} * weight_spmf (sequence_spmf ps) + weight_spmf p * prob (sequence_spmf ps) ?E"
     by (simp add: measure_pair_spmf_times weight_spmf_def)
   also have "\<dots> \<le> prob p {y. P y} + prob (sequence_spmf ps) ?E"
