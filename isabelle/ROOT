@@ -25,3 +25,13 @@ session FHE_Security in Games = FHE_Base +
     LWE_Instance
     LWE_LP
     LWE_Gauss
+
+session FHE_HintRLWE in HintRLWE = FHE_Base +
+  description "RLWE => Hint-RLWE (Theorem 1 of the reference paper, from KLSS23): Poisson summation for the Gaussian, smoothing, discrete Gaussian convolution, reduction."
+  options [timeout = 2400]
+  sessions
+    Fourier
+  theories
+    Gauss_Poisson
+    Gauss_Fourier
+    Poisson_Gauss_Bound
