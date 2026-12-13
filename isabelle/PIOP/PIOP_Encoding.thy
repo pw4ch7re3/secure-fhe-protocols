@@ -84,6 +84,34 @@ qed
 lemma REcd_values: "h \<in> H \<Longrightarrow> poly (Ecd w + zH * \<rho>) h = w h"
   by (simp add: poly_Ecd zH_root)
 
+subsection \<open>An enumeration \<open>h\<^sub>0, \<dots>, h\<^sub>N\<^sub>-\<^sub>1\<close> of \<open>H\<close>\<close>
+
+definition hs :: "nat \<Rightarrow> 'a" where "hs = (SOME f. bij_betw f {..<N} H)"
+
+lemma hs_bij: "bij_betw hs {..<N} H"
+proof -
+  obtain f where "bij_betw f {0..<card H} H" using ex_bij_betw_nat_finite[OF fin] by blast
+  then have "\<exists>f. bij_betw f {..<N} H" by (auto simp: card_H atLeast0LessThan)
+  then show ?thesis unfolding hs_def by (rule someI_ex)
+qed
+
+definition idx :: "'a \<Rightarrow> nat" where "idx h = the_inv_into {..<N} hs h"
+
+lemma hs_in: "j < N \<Longrightarrow> hs j \<in> H"
+  using hs_bij by (auto simp: bij_betw_def)
+
+lemma idx_hs: "j < N \<Longrightarrow> idx (hs j) = j"
+  using hs_bij by (simp add: idx_def bij_betw_def the_inv_into_f_f)
+
+lemma hs_idx: "h \<in> H \<Longrightarrow> hs (idx h) = h"
+  using hs_bij unfolding idx_def by (rule f_the_inv_into_f_bij_betw)
+
+lemma idx_lt: "h \<in> H \<Longrightarrow> idx h < N"
+  using hs_bij unfolding idx_def bij_betw_def by (auto intro: the_inv_into_into[where B = "{..<N}", simplified])
+
+lemma sum_H_enum: "(\<Sum>h\<in>H. f h) = (\<Sum>j<N. f (hs j))"
+  by (rule sum.reindex_bij_betw[OF hs_bij, symmetric])
+
 end
 
 end

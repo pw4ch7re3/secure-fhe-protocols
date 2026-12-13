@@ -52,3 +52,4 @@ session FHE_PIOP in "PIOP/Prob" = "HOL-Probability" +
     FHE_PIOP_Alg
   theories
     PIOP_Sound
+    PIOP_Compose
