@@ -15,9 +15,10 @@ begin
 
 locale trapdoor_ext =
   fixes Setup :: "('pk \<times> 'sk) spmf"
+    and Src :: "'a spmf"
     and Enc :: "'pk \<Rightarrow> 'w \<Rightarrow> 'r \<Rightarrow> 'ct"
     and Dec :: "'sk \<Rightarrow> 'ct \<Rightarrow> 'w option"
-    and R :: "'a :: finite \<Rightarrow> 'st \<Rightarrow> 'w \<Rightarrow> bool"
+    and R :: "'a \<Rightarrow> 'st \<Rightarrow> 'w \<Rightarrow> bool"
     and V :: "'pk \<Rightarrow> 'a \<Rightarrow> 'st \<Rightarrow> 'ct \<Rightarrow> 'pf \<Rightarrow> bool"
   assumes correct: "(pk, sk) \<in> set_spmf Setup \<Longrightarrow> Dec sk (Enc pk w r) = Some w"
 begin
@@ -29,7 +30,7 @@ definition in_lang :: "'pk \<Rightarrow> 'a \<Rightarrow> 'st \<Rightarrow> 'ct 
 
 definition exec :: "('pk \<Rightarrow> 'a \<Rightarrow> ('st \<times> 'ct \<times> 'pf \<times> 'zs) spmf)
                     \<Rightarrow> ('pk \<times> 'sk \<times> 'a \<times> 'st \<times> 'ct \<times> 'pf \<times> 'zs) spmf" where
-  "exec Z1 = bind_spmf Setup (\<lambda>(pk, sk). bind_spmf (spmf_of_set UNIV) (\<lambda>a.
+  "exec Z1 = bind_spmf Setup (\<lambda>(pk, sk). bind_spmf Src (\<lambda>a.
                map_spmf (\<lambda>(st, ct, pf, zs). (pk, sk, a, st, ct, pf, zs)) (Z1 pk a)))"
 
 lemma exec_setup:
