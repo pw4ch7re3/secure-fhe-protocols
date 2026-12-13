@@ -141,7 +141,7 @@ record wit =
 locale ckks_n1 =
   fixes q0 q1 \<Delta> :: int and \<sigma> \<sigma>1 \<sigma>2 b :: real and h :: int and B :: int
   assumes q0: "1 < q0" and q1: "1 < q1" and \<Delta>: "0 < \<Delta>" "\<Delta> < q0"
-    and \<sigma>: "0 < \<sigma>" "0 < \<sigma>1" "0 < \<sigma>2" and b: "0 < b" and h: "0 \<le> h" and B: "0 \<le> B"
+    and \<sigma>: "0 < \<sigma>" and b: "0 < b" and h: "0 \<le> h" and B: "0 \<le> B"
 begin
 
 abbreviation "Q1 \<equiv> q0 * q1"
@@ -412,7 +412,7 @@ qed
 
 theorem paper_thm8_fails:
   fixes q0 \<Delta> :: int and \<sigma>1 \<sigma>2 b :: real and h B :: int
-  assumes "ckks_n1 q0 (2^20) \<Delta> 16 \<sigma>1 \<sigma>2 b h B"
+  assumes "ckks_n1 q0 (2^20) \<Delta> 16 b h B"
     and sp: "dphe_model.sender_private (ckks_n1.M_lin b)
                (\<lambda>\<theta> (_ :: unit) (_ :: unit). ckks_n1.sender_out q0 (2^20) \<Delta> 16 \<sigma>1 \<sigma>2 b \<theta> (ckks_n1.att_st (2^20)))
                (\<lambda>(S :: (int \<times> 'st) spmf \<times> ('st \<Rightarrow> int list \<Rightarrow> (int \<times> int) spmf)) (_ :: unit). fst S)

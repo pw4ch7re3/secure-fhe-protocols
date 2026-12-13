@@ -50,7 +50,6 @@ locale ckks_dphe =
        q1 * (fst (eval \<theta> st) + snd (eval \<theta> st) * sk_of w) = q1 * emb (map2 (+) (f \<theta> (x_of w)) (err \<theta> st w))"
     and emb_add: "length u = N \<Longrightarrow> length v = N \<Longrightarrow> emb (map2 (+) u v) = emb u + emb v"
     and rel_ok: "rel a st w \<Longrightarrow> ok (eek_of w) (sk_of w)"
-    and ok0: "ok 0 0"
 begin
 
 definition b :: real where "b = real N * \<tau> / \<epsilon>"
@@ -187,8 +186,11 @@ type_synonym ('a, '\<sigma>) hint_adversary = "('a \<Rightarrow> (('a \<times> '
 definition clamp :: "'r \<times> 'r \<Rightarrow> 'r \<times> 'r" where
   "clamp c = (if ok (fst c) (snd c) then c else (0, 0))"
 
-lemma ok_clamp: "ok (fst (clamp c)) (snd (clamp c))"
-  by (simp add: clamp_def ok0)
+text \<open>For coefficients outside the bound the adversary gets \<open>r\<^sub>1, r\<^sub>2\<close>, which do not depend on the
+  secret; so the game only reveals hints with admissible coefficients.\<close>
+
+lemma clamp_cases: "clamp c = c \<and> ok (fst c) (snd c) \<or> clamp c = (0, 0)"
+  by (simp add: clamp_def)
 
 definition hint_game :: "bool \<Rightarrow> ('r, '\<sigma>) hint_adversary \<Rightarrow> bool spmf" where
   "hint_game rl \<A> =

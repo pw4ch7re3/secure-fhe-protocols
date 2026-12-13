@@ -34,7 +34,7 @@ hypotheses (locale assumptions or theorem premises), and each appears in the sta
    because the receiver picks its secret key after seeing the CRS. The coefficients must
    satisfy a norm bound, the locale parameter `ok` (Hint-RLWE is false for unbounded
    coefficients); the game replaces coefficients outside the bound by `(0, 0)`, and the
-   locale assumes `rel_ok` (the relation enforces the bound) and `ok0`. Whether this
+   locale assumes `rel_ok` (the relation enforces the bound).  Whether this
    adaptive variant is as hard as standard Hint-RLWE is open; it is kept as an explicit
    hardness assumption (project decision, 2026-12-13).
 2. **Error estimation** (`eval_correct`, `err_bound` in locale `ckks_dphe`). These
