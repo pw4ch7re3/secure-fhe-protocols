@@ -29,6 +29,7 @@ every key with a known trapdoor.
 | `RO_Tightness.thy` | S6. The factor of `guess_index_adv` cannot be removed in general: in the game whose challenge reveals the bit exactly on a set `W` of weak elements, every single-instance adversary has advantage at most `|W| / |A|` (`single_instance_le`), and with `n` candidates an adversary reaches `1 - (1 - |W| / |A|)^n` (`candidates_attack`). This is a statement about generic games, not about Hint-RLWE |
 | `RO_Receiver.thy` | S6. Receiver privacy when the sender picks the oracle input: a malicious sender sees `q` uniform elements and picks the one the receiver must use; the game equals the ordinary `q`-sample game for an explicit reduction (`sender_choice_multi_sample`), so no factor `q` is lost |
 | `Trapdoor_Extraction.thy` | S4/S6. Extraction that does not depend on the environment: the prover encrypts its witness under a public key from the setup and proves, with a proof system that is only assumed sound, that the ciphertext holds a witness; the extractor decrypts with the trapdoor. Its error is at most the soundness error (`trapdoor_extractor`), uniformly over provers (`trapdoor_extractor_uniform`). The setup has to be trusted by the receiver: whoever holds the trapdoor reads the witness |
+| `General_Impossibility.thy` | F3, scheme-independent. The sender's answer depends on a receiver-supplied public value and is released only if a relation holds. If some distribution yields values with a trapdoor that tells the answers for two inputs apart (up to beta), then for every relation that honest receivers satisfy with probability `1 - alpha` the trapdoor receiver wins the stand-alone game with advantage at least `1 - alpha - dist - beta - e^eps beta`, where `dist` is the advantage of an explicit distinguisher between honest and trapdoor values (`general_impossibility`, `general_not_dp_close`) |
 
 ## What is and is not proved
 
@@ -60,5 +61,5 @@ isabelle build -d <AFP>/thys -d isabelle FHE_KeyAttack
 ```
 
 Status (2026-12-13, Isabelle2026): `isabelle build -d isabelle FHE_KeyAttack` finishes
-with all thirteen theories checked. The rest of FHE_DPHE (Laplace theories and later) is not
+with all fourteen theories checked. The rest of FHE_DPHE (Laplace theories and later) is not
 needed and was not yet building at that date.
