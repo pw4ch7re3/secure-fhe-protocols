@@ -34,8 +34,19 @@ session FHE_CKKS in CKKS = "HOL-Computational_Algebra" +
     CKKS_Circuit
     CKKS_RNS
 
-session FHE_PIOP in PIOP = "HOL-Computational_Algebra" +
-  description "Polynomial IOP building blocks: univariate sum check and zero test."
+session FHE_PIOP_Alg in PIOP = "HOL-Computational_Algebra" +
+  description "Algebra behind the PIOPs: univariate sum check / zero test (Lemmas 1, 2), batching, norm decompositions."
   options [timeout = 1200]
+  sessions
+    "HOL-Library"
   theories
     Univariate_Checks
+    PIOP_Batch
+
+session FHE_PIOP in "PIOP/Prob" = "HOL-Probability" +
+  description "Soundness and completeness of the paper's PIOPs."
+  options [timeout = 1200]
+  sessions
+    FHE_PIOP_Alg
+  theories
+    PIOP_Sound
