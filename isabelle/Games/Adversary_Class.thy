@@ -151,7 +151,7 @@ theorem lwe_flooded_cpad_full:
            + real k * (real_of_int (T * int mdim * Be) / real_of_int (2 * S + 1))"
   using nf.flooded_cpad_from_sc_cpa_full[OF bound lossless_lwe_key_gen[OF err_ll]
           lossless_lwe_enc lossless_lwe_eval lossless_uniform_noise[OF S_nonneg] adv_ll adv_wt]
-  by (simp add: lwe_delta_def E0_def mult.assoc)
+  by (simp add: lwe_delta_def mult.assoc)
 
 end
 

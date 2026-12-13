@@ -29,8 +29,10 @@ proof -
 qed
 
 lemma round_add_of_int: "round (x + of_int k) = round x + k"
-  by (simp add: round_def add.assoc[symmetric] add.commute[of "of_int k"] floor_add_int)
-     (metis add.commute floor_add_int)
+proof -
+  have "x + of_int k + 1/2 = (x + 1/2) + of_int k" by simp
+  then show ?thesis unfolding round_def by (simp only: floor_add_int[symmetric])
+qed
 
 lemma cmod_eq:
   assumes Q: "0 < Q" and xy: "x - y = of_int k * Q" and y: "\<bar>y\<bar> < Q / 2"
@@ -69,7 +71,7 @@ lemma ints_monom [intro]: "c \<in> \<int> \<Longrightarrow> ints (monom c n)"
   by (auto simp add: ints_def coeff_monom)
 
 lemma ints_mult [intro]: "ints p \<Longrightarrow> ints q \<Longrightarrow> ints (p * q)"
-  by (auto simp add: ints_def coeff_mult intro!: sum_in_Ints)
+  by (auto simp add: ints_def coeff_mult intro!: Ints_sum)
 
 lemma ints_sum [intro]: "(\<And>i. i \<in> A \<Longrightarrow> ints (f i)) \<Longrightarrow> ints (\<Sum>i\<in>A. f i)"
   by (induction A rule: infinite_finite_induct) auto
@@ -138,8 +140,12 @@ text \<open>Congruence modulo \<open>Q\<close> implies congruence modulo any div
 lemma pcong_divisor:
   assumes "pcong Q p q" "Q = Q' * d" "d \<in> \<int>"
   shows "pcong Q' p q"
-  using assms unfolding pcong_def
-  by (auto intro!: exI[of _ "smult d _"] simp add: mult.commute)
+proof -
+  obtain k where k: "ints k" "p - q = smult Q k" using assms(1) by (auto simp add: pcong_def)
+  have "p - q = smult Q' (smult d k)" using k(2) assms(2) by simp
+  moreover have "ints (smult d k)" using k(1) assms(3) by auto
+  ultimately show ?thesis by (auto simp add: pcong_def)
+qed
 
 section \<open>Coefficient-wise centred reduction and rounding\<close>
 
@@ -199,7 +205,7 @@ next
   case (Suc k)
   have "monom 1 (N * Suc k) - monom ((-1) ^ Suc k) 0
         = monom 1 N * (monom 1 (N * k) - monom ((-1) ^ k) 0) + monom ((-1) ^ k) 0 * xn1"
-    by (simp add: xn1_def mult_monom algebra_simps monom_minus[symmetric])
+    by (simp add: xn1_def mult_monom algebra_simps minus_monom add_monom)
   then show ?case using Suc.IH by simp
 qed
 
@@ -269,9 +275,9 @@ lemma rd_0 [simp]: "rd 0 = 0"
 lemma rd_add: "rd (p + q) = rd p + rd q"
 proof (rule rd_unique)
   show "degree (rd p + rd q) < N"
-    using degree_add_le[of "rd p" "rd q"] degree_rd by (meson le_less_trans max.boundedI)
+    using degree_add_le_max[of "rd p" "rd q"] degree_rd[of p] degree_rd[of q] by linarith
   have "p + q - (rd p + rd q) = (p - rd p) + (q - rd q)" by simp
-  then show "xn1 dvd (p + q - (rd p + rd q))" by (simp add: dvd_add rd_dvd)
+  then show "xn1 dvd (p + q - (rd p + rd q))" by (metis dvd_add rd_dvd)
 qed
 
 lemma rd_uminus: "rd (- p) = - rd p"
@@ -308,7 +314,7 @@ lemma rd_degree_lt: "degree p < N \<Longrightarrow> rd p = p"
 
 lemma ints_rd: "ints p \<Longrightarrow> ints (rd p)"
   unfolding rd_def ints_def
-  by (auto simp add: coeff_sum coeff_monom intro!: sum_in_Ints)
+  by (auto simp add: coeff_sum coeff_monom intro!: Ints_sum)
 
 lemma pcong_rd: "pcong Q p q \<Longrightarrow> pcong Q (rd p) (rd q)"
   unfolding pcong_def
@@ -341,7 +347,7 @@ lemma coeff_le_ninf: "i < N \<Longrightarrow> \<bar>coeff p i\<bar> \<le> ninf p
   by (auto simp add: ninf_def intro: Max_ge)
 
 lemma ninf_le: "(\<And>i. i < N \<Longrightarrow> \<bar>coeff p i\<bar> \<le> B) \<Longrightarrow> ninf p \<le> B"
-  using N_pos by (auto simp add: ninf_def)
+  unfolding ninf_def using N_pos by (subst Max_le_iff) auto
 
 lemma ninf_nonneg: "0 \<le> ninf p"
   using coeff_le_ninf[OF N_pos, of p] by simp
@@ -360,11 +366,11 @@ lemma ninf_diff: "ninf (p - q) \<le> ninf p + ninf q"
 
 lemma ninf_smult: "ninf (smult c p) = \<bar>c\<bar> * ninf p"
 proof -
-  have "(\<lambda>i. \<bar>coeff (smult c p) i\<bar>) ` {..<N} = (\<lambda>x. \<bar>c\<bar> * x) ` ((\<lambda>i. \<bar>coeff p i\<bar>) ` {..<N})"
-    by (auto simp add: abs_mult image_image)
-  moreover have "Max ((\<lambda>x. \<bar>c\<bar> * x) ` S) = \<bar>c\<bar> * Max S" if "finite S" "S \<noteq> {}" for S :: "real set"
-    using that by (intro mono_Max_commute[symmetric]) (auto simp add: mono_def mult_left_mono)
-  ultimately show ?thesis using N_pos by (simp add: ninf_def)
+  have "ninf (smult c p) = Max ((\<lambda>x. \<bar>c\<bar> * x) ` ((\<lambda>i. \<bar>coeff p i\<bar>) ` {..<N}))"
+    unfolding ninf_def by (simp add: abs_mult image_image)
+  also have "\<dots> = \<bar>c\<bar> * Max ((\<lambda>i. \<bar>coeff p i\<bar>) ` {..<N})"
+    using N_pos by (intro mono_Max_commute[symmetric]) (auto simp add: mono_def mult_left_mono)
+  finally show ?thesis by (simp add: ninf_def)
 qed
 
 lemma norm1_le_ninf: "norm1 p \<le> real N * ninf p"
@@ -395,15 +401,24 @@ proof -
 qed
 
 lemma sum_mod_hit_le:
+  fixes A :: real
   assumes "0 \<le> A"
   shows "(\<Sum>j<N. if (j + l) mod N = k then A else 0) \<le> A"
 proof -
   have "(\<Sum>j<N. if (j + l) mod N = k then A else 0) = real (card {j. j < N \<and> (j + l) mod N = k}) * A"
     by (simp add: sum.If_cases Int_def lessThan_def)
-  moreover have "card {j. j < N \<and> (j + l) mod N = k} \<le> 1"
-    by (rule card_le_Suc0_iff_eq[THEN iffD2]) (auto intro: mod_add_unique)
-  ultimately show ?thesis using assms
-    by (simp add: mult_le_cancel_right1) (metis of_nat_le_1_iff mult_left_le_one_le of_nat_0_le_iff)
+  moreover have "card {j. j < N \<and> (j + l) mod N = k} \<le> Suc 0"
+  proof -
+    have fin: "finite {j. j < N \<and> (j + l) mod N = k}" by simp
+    have "\<forall>a \<in> {j. j < N \<and> (j + l) mod N = k}. \<forall>b \<in> {j. j < N \<and> (j + l) mod N = k}. a = b"
+    proof (intro ballI)
+      fix a b assume "a \<in> {j. j < N \<and> (j + l) mod N = k}" "b \<in> {j. j < N \<and> (j + l) mod N = k}"
+      then show "a = b" by (intro mod_add_unique[of a b l]) auto
+    qed
+    then show ?thesis by (subst card_le_Suc0_iff_eq[OF fin])
+  qed
+  ultimately show ?thesis
+    using assms mult_right_mono[of "real (card {j. j < N \<and> (j + l) mod N = k})" 1 A] by simp
 qed
 
 lemma rd_mult_expand:
@@ -412,7 +427,7 @@ lemma rd_mult_expand:
 proof -
   have "a * b = (\<Sum>j<N. \<Sum>l<N. monom (coeff a j * coeff b l) (j + l))"
     by (subst reduced_as_sum[OF assms(1)], subst reduced_as_sum[OF assms(2)])
-       (simp add: sum_distrib_left sum_distrib_right mult_monom)
+       (simp add: sum_distrib_left sum_distrib_right mult_monom, rule sum.swap)
   then show ?thesis by (simp add: rd_sum rd_monom)
 qed
 

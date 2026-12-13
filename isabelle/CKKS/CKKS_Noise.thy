@@ -47,19 +47,19 @@ lemma reduced_rd [intro]: "ints p \<Longrightarrow> reduced (rd p)"
 lemma ints_phase: "ct_ok ct \<Longrightarrow> ints s \<Longrightarrow> ints (phase s ct)"
   by (auto simp add: phase_def ct_ok_def reduced_def intro!: ints_rd)
 
-lemma degree_lt_add: "degree p < N \<Longrightarrow> degree q < N \<Longrightarrow> degree (p + q) < N"
-  using degree_add_le[of p q] by linarith
+lemma degree_lt_add: "degree (p :: real poly) < N \<Longrightarrow> degree q < N \<Longrightarrow> degree (p + q) < N"
+  using degree_add_le_max[of p q] by linarith
 
-lemma degree_lt_diff: "degree p < N \<Longrightarrow> degree q < N \<Longrightarrow> degree (p - q) < N"
+lemma degree_lt_diff: "degree (p :: real poly) < N \<Longrightarrow> degree q < N \<Longrightarrow> degree (p - q) < N"
   using degree_diff_le_max[of p q] by linarith
 
-lemma degree_lt_uminus: "degree p < N \<Longrightarrow> degree (- p) < N"
+lemma degree_lt_uminus: "degree (p :: real poly) < N \<Longrightarrow> degree (- p) < N"
   by simp
 
-lemma degree_lt_smult: "degree p < N \<Longrightarrow> degree (smult c p) < N"
+lemma degree_lt_smult: "degree (p :: real poly) < N \<Longrightarrow> degree (smult c p) < N"
   using degree_smult_le[of c p] by linarith
 
-lemma coeff_ge_N: "degree p < N \<Longrightarrow> N \<le> i \<Longrightarrow> coeff p i = 0"
+lemma coeff_ge_N: "degree (p :: real poly) < N \<Longrightarrow> N \<le> i \<Longrightarrow> coeff p i = 0"
   by (simp add: coeff_eq_0)
 
 text \<open>Decryption is correct once the plaintext plus noise does not wrap around \<open>Q\<close>.\<close>
@@ -123,8 +123,17 @@ lemma ct_ok_pmul: "ints p \<Longrightarrow> ct_ok ct \<Longrightarrow> ct_ok (ct
   by (auto simp add: ct_ok_def ct_pmul_def reduced_def intro!: ints_rd degree_rd)
 
 lemma phase_pmul: "phase s (ct_pmul p ct) = rd (p * phase s ct)"
-  by (simp add: phase_def ct_pmul_def rd_add[symmetric] rd_mult_right rd_mult_left algebra_simps)
-     (metis (no_types) mult.assoc rd_add rd_mult_left rd_mult_right)
+proof -
+  have "phase s (ct_pmul p ct) = rd (rd (p * fst ct) + rd (p * snd ct) * s)"
+    by (simp add: phase_def ct_pmul_def)
+  also have "\<dots> = rd (p * fst ct) + rd (p * snd ct * s)"
+    by (simp add: rd_add rd_mult_left)
+  also have "\<dots> = rd (p * (fst ct + snd ct * s))"
+    by (simp add: rd_add[symmetric] distrib_left mult.assoc)
+  also have "\<dots> = rd (p * phase s ct)"
+    by (simp add: phase_def rd_mult_right)
+  finally show ?thesis .
+qed
 
 theorem noisy_pmul:
   assumes p: "reduced p" and n: "noisy Q s ct m E"
@@ -138,7 +147,7 @@ proof -
   proof (intro exI conjI)
     show "degree (rd (p * e)) < N" by (rule degree_rd)
     have "ninf (rd (e * p)) \<le> ninf e * norm1 p" by (rule ninf_rd_mult[OF e(1) pi(2)])
-    also have "\<dots> \<le> norm1 p * E" using e(2) norm1_nonneg[of p] by (simp add: mult.commute mult_left_mono)
+    also have "\<dots> \<le> norm1 p * E" using e(2) norm1_nonneg[of p] by (metis mult.commute mult_right_mono)
     finally show "ninf (rd (p * e)) \<le> norm1 p * E" by (simp add: mult.commute)
     have "pcong Q (rd (p * phase s ct)) (rd (p * (m + e)))"
       by (rule pcong_rd[OF pcong_mult_left[OF pi(1) e(3)]])
@@ -179,15 +188,21 @@ proof -
 qed
 
 lemma ct_ok_ext_prod: "ct_ok (ext_prod P ds ks)"
-  by (simp add: ct_ok_def ext_prod_def reduced_def degree_pround degree_lt_smult degree_rd)
+  unfolding ct_ok_def ext_prod_def reduced_def
+  by (auto intro!: degree_pround degree_lt_smult degree_rd)
 
 text \<open>Rounding residue: \<open>x - \<lfloor>x\<rceil>\<close> has coefficients of size at most \<open>1/2\<close>.\<close>
 
 lemma residue_ninf: "ninf (p - pround p) \<le> 1 / 2"
-  by (rule ninf_le) (simp add: abs_minus_commute of_int_round_abs_le)
+proof (rule ninf_le)
+  fix i
+  have "\<bar>coeff p i - of_int (round (coeff p i))\<bar> \<le> 1 / 2"
+    using of_int_round_abs_le[of "coeff p i"] by (simp add: abs_minus_commute)
+  then show "\<bar>coeff (p - pround p) i\<bar> \<le> 1 / 2" by simp
+qed
 
 lemma residue_degree: "degree p < N \<Longrightarrow> degree (p - pround p) < N"
-  by (rule degree_lt_diff[OF _ degree_pround])
+  using degree_lt_diff degree_pround by blast
 
 lemma rounding_noise:
   assumes "degree r0 < N" "degree r1 < N" "ninf r0 \<le> 1/2" "ninf r1 \<le> 1/2" "degree s < N" "norm1 s \<le> h"
@@ -206,19 +221,31 @@ proof -
   obtain k where k: "ints k" "X - smult P Y = smult (Q * P) k" using assms(1) by (auto simp add: pcong_def)
   have "smult (1 / P) X - Y = smult Q k"
     using arg_cong[OF k(2), of "smult (1 / P)"] assms(2)
-    by (simp add: smult_diff_right) (simp add: mult.commute)
+    by (simp add: smult_diff_right)
   then show ?thesis using k(1) by (auto simp add: pcong_def)
 qed
 
+lemma ninf_0 [simp]: "ninf 0 = 0"
+  using ninf_le[of 0 0] ninf_nonneg[of 0] by simp
+
 lemma ninf_sum: "ninf (\<Sum>i\<in>A. f i) \<le> (\<Sum>i\<in>A. ninf (f i))"
-  by (induction A rule: infinite_finite_induct)
-     (auto simp add: ninf_def N_pos intro: order_trans[OF ninf_add] Max_ge)
+proof (induction A rule: infinite_finite_induct)
+  case (insert x F)
+  have "ninf (\<Sum>i\<in>insert x F. f i) \<le> ninf (f x) + ninf (\<Sum>i\<in>F. f i)"
+    using insert.hyps by (simp add: ninf_add)
+  also have "\<dots> \<le> ninf (f x) + (\<Sum>i\<in>F. ninf (f i))" using insert.IH by simp
+  finally show ?case using insert.hyps by simp
+qed simp_all
 
 lemma pcong_sum: "(\<And>i. i \<in> A \<Longrightarrow> pcong Q (f i) (g i)) \<Longrightarrow> pcong Q (\<Sum>i\<in>A. f i) (\<Sum>i\<in>A. g i)"
   by (induction A rule: infinite_finite_induct) (auto intro: pcong_add)
 
-lemma degree_lt_sum: "(\<And>i. i \<in> A \<Longrightarrow> degree (f i) < N) \<Longrightarrow> degree (\<Sum>i\<in>A. f i) < N"
-  by (induction A rule: infinite_finite_induct) (auto intro: degree_lt_add simp add: N_pos)
+lemma degree_lt_sum: "(\<And>i. i \<in> A \<Longrightarrow> degree (f i :: real poly) < N) \<Longrightarrow> degree (\<Sum>i\<in>A. f i) < N"
+proof (induction A rule: infinite_finite_induct)
+  case (insert x F)
+  have "degree (f x) < N" "degree (sum f F) < N" using insert by simp_all
+  then show ?case using insert.hyps by (simp add: degree_lt_add)
+qed (simp_all add: N_pos)
 
 theorem noisy_ext_prod:
   assumes Q: "Q \<in> \<int>" "0 < Q" and P: "0 < P"
@@ -244,10 +271,12 @@ proof -
   define Esum where "Esum = (\<Sum>i<?D. rd (ds ! i * e i))"
   have S0d: "degree S0 < N" and S1d: "degree S1 < N" by (simp_all add: S0_def S1_def degree_rd)
   text \<open>The phase of \<open>\<Sum> d\<^sub>i u\<^sub>i\<close>.\<close>
-  have "rd (S0 + S1 * s) = (\<Sum>i<?D. rd (ds ! i * phase s (ks ! i)))"
-    unfolding S0_def S1_def phase_def
-    by (simp add: rd_add[symmetric] rd_mult_left rd_mult_right rd_sum[symmetric] sum.distrib[symmetric]
-                  sum_distrib_right algebra_simps)
+  have "rd (S0 + S1 * s) = rd ((\<Sum>i<?D. ds ! i * fst (ks ! i)) + (\<Sum>i<?D. ds ! i * snd (ks ! i)) * s)"
+    unfolding S0_def S1_def by (simp add: rd_add rd_mult_left)
+  also have "\<dots> = rd (\<Sum>i<?D. ds ! i * (fst (ks ! i) + snd (ks ! i) * s))"
+    by (simp add: sum_distrib_right distrib_left sum.distrib mult.assoc)
+  also have "\<dots> = (\<Sum>i<?D. rd (ds ! i * phase s (ks ! i)))"
+    by (simp add: rd_sum phase_def rd_mult_right)
   also have "pcong (Q * P) \<dots> (\<Sum>i<?D. rd (ds ! i * (smult (g ! i) \<mu> + e i)))"
     using e dok by (intro pcong_sum pcong_rd pcong_mult_left) (auto simp add: reduced_def)
   also have "(\<Sum>i<?D. rd (ds ! i * (smult (g ! i) \<mu> + e i)))
@@ -255,10 +284,15 @@ proof -
     by (simp add: Esum_def distrib_left rd_add rd_sum[symmetric] sum.distrib sum_distrib_right
                   mult_smult_right mult_smult_left)
   finally have ph: "pcong (Q * P) (rd (S0 + S1 * s)) (rd ((\<Sum>i<?D. smult (g ! i) (ds ! i)) * \<mu>) + Esum)" .
-  have "pcong (Q * P) (rd ((\<Sum>i<?D. smult (g ! i) (ds ! i)) * \<mu>)) (rd (smult P a * \<mu>))"
-    by (rule pcong_rd) (simp add: mult.commute[of _ \<mu>] pcong_mult_left[OF mu(2) gad])
-  then have "pcong (Q * P) (rd (S0 + S1 * s)) (smult P (rd (a * \<mu>) + smult (1 / P) Esum))"
-    using pcong_trans[OF ph pcong_add[OF this pcong_refl[of _ Esum]]] P
+  have gk: "pcong (Q * P) (rd ((\<Sum>i<?D. smult (g ! i) (ds ! i)) * \<mu>)) (rd (smult P a * \<mu>))"
+  proof (rule pcong_rd)
+    have "pcong (Q * P) (\<mu> * (\<Sum>i<?D. smult (g ! i) (ds ! i))) (\<mu> * smult P a)"
+      by (rule pcong_mult_left[OF mu(2) gad])
+    then show "pcong (Q * P) ((\<Sum>i<?D. smult (g ! i) (ds ! i)) * \<mu>) (smult P a * \<mu>)"
+      by (metis mult.commute)
+  qed
+  have "pcong (Q * P) (rd (S0 + S1 * s)) (smult P (rd (a * \<mu>) + smult (1 / P) Esum))"
+    using pcong_trans[OF ph pcong_add[OF gk pcong_refl[of _ Esum]]] P
     by (simp add: rd_smult smult_add_right)
   then have main: "pcong Q (smult (1 / P) (rd (S0 + S1 * s))) (rd (a * \<mu>) + smult (1 / P) Esum)"
     using P by (intro pcong_div) simp_all
@@ -267,11 +301,14 @@ proof -
     using lens by (simp add: phase_def ext_prod_def r0_def r1_def S0_def S1_def)
   also have "\<dots> = smult (1 / P) (rd (S0 + S1 * s)) - (r0 + rd (r1 * s))"
   proof -
-    have "degree r0 < N" by (simp add: r0_def residue_degree degree_lt_smult S0d)
+    have "degree r0 < N" unfolding r0_def by (intro residue_degree degree_lt_smult S0d)
     then have "rd r0 = r0" by (rule rd_id)
-    then show ?thesis
-      by (simp add: rd_add rd_diff rd_smult algebra_simps)
-         (simp add: rd_add[symmetric] rd_diff[symmetric] rd_smult[symmetric] algebra_simps)
+    have "rd ((smult (1 / P) S0 - r0) + (smult (1 / P) S1 - r1) * s)
+          = smult (1 / P) (rd S0) - rd r0 + smult (1 / P) (rd (S1 * s)) - rd (r1 * s)"
+      by (simp add: rd_add rd_diff rd_smult left_diff_distrib mult_smult_left)
+    also have "\<dots> = smult (1 / P) (rd (S0 + S1 * s)) - (r0 + rd (r1 * s))"
+      using \<open>rd r0 = r0\<close> by (simp add: rd_add smult_add_right)
+    finally show ?thesis .
   qed
   finally have ph2: "phase s (ext_prod P ds ks) = smult (1 / P) (rd (S0 + S1 * s)) - (r0 + rd (r1 * s))" .
   show ?thesis
@@ -281,7 +318,7 @@ proof -
     show "pcong Q (phase s (ext_prod P ds ks)) (rd (a * \<mu>) + ?E)"
       unfolding ph2 using pcong_diff[OF main pcong_refl[of Q "r0 + rd (r1 * s)"]] by (simp add: algebra_simps)
     have r0d: "degree r0 < N" "ninf r0 \<le> 1/2" and r1d: "degree r1 < N" "ninf r1 \<le> 1/2"
-      by (simp_all add: r0_def r1_def residue_degree degree_lt_smult S0d S1d residue_ninf)
+      unfolding r0_def r1_def by (intro residue_degree degree_lt_smult S0d S1d residue_ninf)+
     show "degree ?E < N"
       by (intro degree_lt_diff degree_lt_smult degree_lt_add r0d(1) degree_rd)
          (simp add: Esum_def degree_lt_sum degree_rd)
@@ -294,7 +331,11 @@ proof -
       have "ninf (rd (e i * ds ! i)) \<le> ninf (e i) * norm1 (ds ! i)"
         using e[OF i] dok[OF i] by (intro ninf_rd_mult) (auto simp add: reduced_def)
       also have "\<dots> \<le> B * \<beta>"
-        using e[OF i] dok[OF i] ninf_nonneg norm1_nonneg by (intro mult_mono) auto
+      proof (rule mult_mono)
+        show "ninf (e i) \<le> B" "norm1 (ds ! i) \<le> \<beta>" "0 \<le> norm1 (ds ! i)"
+          using e[OF i] dok[OF i] norm1_nonneg by auto
+        show "0 \<le> B" using e[OF i] ninf_nonneg[of "e i"] by linarith
+      qed
       finally show "ninf (rd (e i * ds ! i)) \<le> B * \<beta>" .
     qed
     finally have Es: "ninf Esum \<le> real ?D * \<beta> * B" by (simp add: mult_ac)
@@ -338,21 +379,39 @@ proof -
     using n(2) by (auto simp add: noisy_def)
   have si: "ints s" "degree s < N" using s(1) by (auto simp add: reduced_def)
   define d2 where "d2 = rd (c1 * c1')"
-  have d2r: "reduced d2" using cts by (auto simp add: d2_def ct ct' ct_ok_def reduced_def intro!: reduced_rd)
+  have d2r: "reduced d2" unfolding d2_def
+    using cts by (intro reduced_rd ints_mult) (auto simp add: ct ct' ct_ok_def reduced_def)
   have ks: "noisy Q s (ext_prod P (decomp d2) rlk) (rd (d2 * rd (s * s)))
               (real (length g) * \<beta> * B / P + (1 + h) / 2)"
     by (rule noisy_ext_prod[OF Q P s _ _ d2r rlk dc[OF d2r]])
-       (simp_all add: degree_rd ints_rd si(1))
+       (simp_all add: degree_rd ints_rd[OF ints_mult[OF si(1) si(1)]])
   then obtain f where f: "degree f < N" "ninf f \<le> real (length g) * \<beta> * B / P + (1 + h) / 2"
     "pcong Q (phase s (ext_prod P (decomp d2) rlk)) (rd (d2 * rd (s * s)) + f)"
     by (auto simp add: noisy_def)
   text \<open>The tensor product decrypts to the product of the phases.\<close>
+  define f12 where "f12 = ext_prod P (decomp d2) rlk"
+  have A: "rd (phase s ct * phase s ct') = rd (c0 * c0' + (c0 * c1' + c0' * c1) * s) + rd (c1 * c1' * (s * s))"
+  proof -
+    have "rd (phase s ct * phase s ct') = rd ((c0 + c1 * s) * (c0' + c1' * s))"
+      by (simp add: phase_def ct ct' rd_mult_left rd_mult_right)
+    also have "(c0 + c1 * s) * (c0' + c1' * s) = (c0 * c0' + (c0 * c1' + c0' * c1) * s) + c1 * c1' * (s * s)"
+      by (simp add: algebra_simps)
+    finally show ?thesis by (simp add: rd_add)
+  qed
+  have B: "rd (d2 * rd (s * s)) = rd (c1 * c1' * (s * s))"
+    by (simp add: d2_def rd_mult_left rd_mult_right)
+  have C: "phase s (ct_mul P decomp rlk ct ct') = rd (c0 * c0' + (c0 * c1' + c0' * c1) * s) + phase s f12"
+  proof -
+    have "phase s (ct_mul P decomp rlk ct ct')
+          = rd (rd (c0 * c0') + rd (c0 * c1' + c0' * c1) * s) + rd (fst f12 + snd f12 * s)"
+      by (simp add: phase_def ct ct' ct_mul_def Let_def d2_def f12_def rd_add[symmetric] algebra_simps)
+    also have "rd (rd (c0 * c0') + rd (c0 * c1' + c0' * c1) * s) = rd (c0 * c0' + (c0 * c1' + c0' * c1) * s)"
+      by (simp add: rd_add rd_mult_left distrib_right)
+    finally show ?thesis by (simp add: phase_def)
+  qed
   have tensor: "phase s (ct_mul P decomp rlk ct ct')
         = rd (phase s ct * phase s ct') - rd (d2 * rd (s * s)) + phase s (ext_prod P (decomp d2) rlk)"
-    unfolding phase_def ct ct' ct_mul_def Let_def d2_def
-    by (simp add: rd_mult_left rd_mult_right rd_add[symmetric] rd_diff[symmetric] algebra_simps)
-       (simp add: rd_add[symmetric] rd_diff[symmetric] rd_mult_left rd_mult_right mult.assoc
-                  mult.left_commute algebra_simps)
+    using A B C by (simp add: f12_def)
   have ip: "ints (phase s ct)" "ints (phase s ct')" using cts si by (simp_all add: ints_phase)
   have ime: "ints (m + e)" by (rule pcong_ints[OF Q(1) e(3) ip(1)])
   have prod: "pcong Q (rd (phase s ct * phase s ct')) (rd ((m + e) * (m' + e')))"
@@ -364,9 +423,15 @@ proof -
   proof (intro exI conjI)
     let ?err = "rd (m * e') + rd (m' * e) + rd (e * e') + f"
     show "pcong Q (phase s (ct_mul P decomp rlk ct ct')) (rd (m * m') + ?err)"
-      unfolding tensor
-      using pcong_add[OF pcong_diff[OF prod pcong_refl[of Q "rd (d2 * rd (s * s))"]] f(3)]
-      by (simp add: expand algebra_simps)
+    proof -
+      let ?D = "rd (d2 * rd (s * s))"
+      have X0: "pcong Q (rd (phase s ct * phase s ct') - ?D + phase s (ext_prod P (decomp d2) rlk))
+                       (rd ((m + e) * (m' + e')) - ?D + (?D + f))"
+        by (rule pcong_add[OF pcong_diff[OF prod pcong_refl] f(3)])
+      have X1: "rd ((m + e) * (m' + e')) - ?D + (?D + f) = rd (m * m') + ?err"
+        unfolding expand by (simp add: algebra_simps)
+      show ?thesis using X0 unfolding tensor X1 .
+    qed
     show "degree ?err < N" by (intro degree_lt_add degree_rd f(1))
     have E0: "0 \<le> E" "0 \<le> E'" using n by (simp_all add: noisy_nonneg)
     have b1: "ninf (rd (m * e')) \<le> real N * ninf m * E'"
@@ -376,8 +441,12 @@ proof -
       using ninf_rd_mult_N[OF m(2) e(1)] e(2) ninf_nonneg[of m']
       by (meson mult_left_mono of_nat_0_le_iff order_trans zero_le_mult_iff)
     have b3: "ninf (rd (e * e')) \<le> real N * E * E'"
-      using ninf_rd_mult_N[OF e(1) e'(1)] e(2) e'(2) ninf_nonneg[of e] ninf_nonneg[of e'] E0
-      by (smt (verit, best) mult_left_mono mult_mono of_nat_0_le_iff)
+    proof -
+      have "real N * ninf e \<le> real N * E" using e(2) by (simp add: mult_left_mono)
+      then have "real N * ninf e * ninf e' \<le> real N * E * E'"
+        using e'(2) ninf_nonneg[of e'] E0 by (rule_tac mult_mono) auto
+      then show ?thesis by (rule order_trans[OF ninf_rd_mult_N[OF e(1) e'(1)]])
+    qed
     have "ninf ?err \<le> ninf (rd (m * e')) + ninf (rd (m' * e)) + ninf (rd (e * e')) + ninf f"
       by (meson add_mono ninf_add order_refl order_trans)
     then show "ninf ?err \<le> real N * ninf m * E' + real N * ninf m' * E + real N * E * E'
@@ -407,13 +476,18 @@ proof -
   define r0 where "r0 = smult (1 / q) c0 - pround (smult (1 / q) c0)"
   define r1 where "r1 = smult (1 / q) c1 - pround (smult (1 / q) c1)"
   have r: "degree r0 < N" "ninf r0 \<le> 1/2" "degree r1 < N" "ninf r1 \<le> 1/2"
-    by (simp_all add: r0_def r1_def residue_degree degree_lt_smult cd residue_ninf)
+    unfolding r0_def r1_def by (intro residue_degree degree_lt_smult cd residue_ninf)+
   have "phase s (ct_rescale q ct) = rd ((smult (1 / q) c0 - r0) + (smult (1 / q) c1 - r1) * s)"
     by (simp add: phase_def ct_rescale_def c r0_def r1_def)
   also have "\<dots> = smult (1 / q) (phase s ct) - (r0 + rd (r1 * s))"
-    using rd_id[OF r(1)] rd_id[OF cd(1)]
-    by (simp add: phase_def c rd_add rd_diff rd_smult algebra_simps)
-       (simp add: rd_add[symmetric] rd_diff[symmetric] rd_smult[symmetric] algebra_simps)
+  proof -
+    have "rd ((smult (1 / q) c0 - r0) + (smult (1 / q) c1 - r1) * s)
+          = smult (1 / q) (rd c0) - rd r0 + smult (1 / q) (rd (c1 * s)) - rd (r1 * s)"
+      by (simp add: rd_add rd_diff rd_smult left_diff_distrib mult_smult_left)
+    also have "\<dots> = smult (1 / q) (rd (c0 + c1 * s)) - (r0 + rd (r1 * s))"
+      using rd_id[OF r(1)] by (simp add: rd_add smult_add_right)
+    finally show ?thesis by (simp add: phase_def c)
+  qed
   finally have ph: "phase s (ct_rescale q ct) = smult (1 / q) (phase s ct) - (r0 + rd (r1 * s))" .
   have "pcong (Q' * q) (phase s ct) (smult q (smult (1 / q) m + smult (1 / q) e))"
     using e(3) q by (simp add: smult_add_right[symmetric])
