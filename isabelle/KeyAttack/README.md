@@ -24,6 +24,7 @@ every key with a known trapdoor.
 | `No_Relation_Fix.thy` | V6: for any relation and any honest witness computation that uses only the mask, a key with mask from another distribution passes with the honest probability minus the advantage of an explicit distinguisher (`no_relation_excludes_trapdoor`) |
 | `Bounded_Hint.thy` | Towards the repaired protocol (S2). Adaptive Hint-RLWE game where the adversary picks the hint coefficients after seeing `a`. A reduction that outputs short coefficients whenever the relation holds and ignores its challenge otherwise can be replaced by one whose coefficients are always short, with the same advantage (`hint_game_guard`, `rel_adversary_bounded`). So the explicit assumption can be the norm-bounded game |
 | `Rounding_Mismatch.thy` | S5. The paper's mechanism `M = f + round(t)` when `f` is not integral (plaintext rescaling `m / q`): the real output is integral, the simulated one is not, so they are not close for any epsilon (`paper_mechanism_mismatch`). Repair by rounding after the noise: the real output equals `round(f + e_Eval + t)` (`real_output_is_rounding`) |
+| `Extraction.thy` | S4. `knowledge_sound`: the extractor may depend on the receiver's whole first stage, must reproduce its view and output a witness except with probability kappa (witness-extended emulation). `rewinding_knowledge_sound`: for a three-move public-coin argument with special soundness, the extractor that rewinds the response stage to the other challenges has knowledge error `1 / #challenges`. `transcript_extractor_leaks`: an extractor that sees only the reference string, statement and proof outputs a valid witness whenever the verifier accepts, except with probability kappa; so the verifier learns a witness of an honest prover, and environment-independent (UC-style) extraction needs a trapdoor in the setup |
 
 ## What is and is not proved
 
@@ -36,6 +37,11 @@ every key with a known trapdoor.
   theorems need two inputs whose `c1` differ in R_q0; `const_cong_dvd` shows that
   constants that differ modulo q0 qualify. A full CKKS `Eval` in the ring is not modelled
   here (the N = 1 file has one).
+* `Extraction.thy` does not model running time: the rewinding extractor tries all other
+  challenges. With random re-sampling the expected number of rewinds is bounded (the
+  standard argument for witness-extended emulation); that analysis is not formalized.
+  The paper's argument is a multi-round PIOP with a polynomial commitment, not a
+  three-move protocol; the theorem shows the shape of the statement, not its instance.
 * `No_Relation_Fix.thy` is a reduction statement. Whether NTRU keys `g/f` are hard to
   tell from uniform at the paper's parameters (large Q1, possibly overstretched) is a
   separate, concrete-cost question and is not addressed.
@@ -50,5 +56,5 @@ isabelle build -d <AFP>/thys -d isabelle FHE_KeyAttack
 ```
 
 Status (2026-12-13, Isabelle2026): `isabelle build -d isabelle FHE_KeyAttack` finishes
-with all eight theories checked. The rest of FHE_DPHE (Laplace theories and later) is not
+with all nine theories checked. The rest of FHE_DPHE (Laplace theories and later) is not
 needed and was not yet building at that date.
