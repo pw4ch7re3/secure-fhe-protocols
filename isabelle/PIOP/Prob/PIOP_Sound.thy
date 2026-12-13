@@ -34,7 +34,8 @@ lemma zH_chal: "\<alpha> \<in> chal \<Longrightarrow> poly zH \<alpha> \<noteq> 
 proof
   assume "\<alpha> \<in> chal" "poly zH \<alpha> = 0"
   then have "poly (\<Prod>h\<in>H. [:- h, 1:]) \<alpha> = 0" by (simp add: zH_prod)
-  then obtain h where "h \<in> H" "\<alpha> = h" using poly_prod_0[OF fin] by auto
+  then have "\<exists>h\<in>H. poly [:- h, 1:] \<alpha> = 0" by (simp only: poly_prod_0[OF fin])
+  then have "\<alpha> \<in> H" by auto
   with \<open>\<alpha> \<in> chal\<close> show False by (simp add: chal_def)
 qed
 
@@ -74,13 +75,13 @@ lemma one_round_bound:
   using assms card_chal_pos by (simp add: one_round_prob divide_right_mono)
 
 lemma two_round_bound:
-  assumes good: "\<And>\<beta>. \<beta> \<in> chal \<Longrightarrow> \<beta> \<noteq> \<beta>0 \<Longrightarrow> card {\<alpha>\<in>chal. acc \<beta> \<alpha>} \<le> D"
+  assumes good: "\<And>\<beta>. \<beta> \<in> chal \<Longrightarrow> \<beta> \<noteq> bz \<Longrightarrow> card {\<alpha>\<in>chal. acc \<beta> \<alpha>} \<le> D"
   shows "pmf (two_round acc) True \<le> (1 + real D) / real (card chal)"
 proof -
   let ?c = "real (card chal)"
-  have le: "real (card {\<alpha>\<in>chal. acc \<beta> \<alpha>}) \<le> (if \<beta> = \<beta>0 then ?c else 0) + real D"
+  have le: "real (card {\<alpha>\<in>chal. acc \<beta> \<alpha>}) \<le> (if \<beta> = bz then ?c else 0) + real D"
     if "\<beta> \<in> chal" for \<beta>
-  proof (cases "\<beta> = \<beta>0")
+  proof (cases "\<beta> = bz")
     case True
     have "card {\<alpha>\<in>chal. acc \<beta> \<alpha>} \<le> card chal" by (rule card_mono[OF chal_fin]) auto
     then show ?thesis using True by simp
@@ -89,9 +90,9 @@ proof -
     then show ?thesis using good[OF that] by simp
   qed
   have "(\<Sum>\<beta>\<in>chal. real (card {\<alpha>\<in>chal. acc \<beta> \<alpha>}))
-          \<le> (\<Sum>\<beta>\<in>chal. (if \<beta> = \<beta>0 then ?c else 0) + real D)"
+          \<le> (\<Sum>\<beta>\<in>chal. (if \<beta> = bz then ?c else 0) + real D)"
     by (rule sum_mono[OF le])
-  also have "\<dots> = (if \<beta>0 \<in> chal then ?c else 0) + ?c * real D"
+  also have "\<dots> = (if bz \<in> chal then ?c else 0) + ?c * real D"
     by (simp add: sum.distrib chal_fin)
   also have "\<dots> \<le> ?c * (1 + real D)" by (simp add: algebra_simps)
   finally have "(\<Sum>\<beta>\<in>chal. real (card {\<alpha>\<in>chal. acc \<beta> \<alpha>})) / ?c ^ 2 \<le> ?c * (1 + real D) / ?c ^ 2"
@@ -162,8 +163,9 @@ proof -
   proof -
     have "q * zH = ?f - r * [:0, 1:] - [:(\<Sum>h\<in>H. poly g h) / of_nat N:]" using f by simp
     moreover have "degree ?f \<le> D" using assms(3,4) by (intro degree_add_le) auto
-    ultimately show ?thesis using degree_r_X[OF r] assms(2)
-      by (metis (no_types, lifting) degree_diff_le degree_pCons_0 le_trans zero_le)
+    moreover have "degree (r * [:0, 1:]) \<le> D" using degree_r_X[OF r] assms(2) by linarith
+    moreover have "degree [:(\<Sum>h\<in>H. poly g h) / of_nat N:] \<le> D" by simp
+    ultimately show ?thesis by (simp only:) (intro degree_diff_le)
   qed
   then have "degree q \<le> D - N"
     using zH_nonzero by (cases "q = 0") (auto simp: degree_mult_eq degree_zH)
@@ -179,7 +181,7 @@ theorem ip_sound:
     and dq: "\<And>\<beta>. degree (q \<beta>) \<le> D - N" and dr: "\<And>\<beta>. \<forall>i\<ge>N - 1. coeff (r \<beta>) i = 0"
   shows "pmf (two_round (\<lambda>\<beta> \<alpha>. ip_accept c g \<mu> (q \<beta>) (r \<beta>) \<beta> \<alpha>)) True
            \<le> (1 + real D) / real (card chal)"
-proof (rule two_round_bound[where \<beta>0 = "(\<mu> - (\<Sum>h\<in>H. poly g h)) / (\<Sum>h\<in>H. poly c h)"])
+proof (rule two_round_bound[where bz = "(\<mu> - (\<Sum>h\<in>H. poly g h)) / (\<Sum>h\<in>H. poly c h)"])
   fix \<beta> assume "\<beta> \<in> chal" and ne: "\<beta> \<noteq> (\<mu> - (\<Sum>h\<in>H. poly g h)) / (\<Sum>h\<in>H. poly c h)"
   let ?d = "ip_diff c g \<mu> (q \<beta>) (r \<beta>) \<beta>"
   have "?d \<noteq> 0"
@@ -205,7 +207,8 @@ theorem ac_complete:
   assumes "\<forall>h\<in>H. poly c h = 0" "degree c \<le> D"
   shows "\<exists>q. degree q \<le> D - N \<and> (\<forall>\<alpha>. ac_accept c q \<alpha>)"
 proof -
-  obtain q where c: "c = zH * q" using zero_test assms(1) by (auto elim: dvdE)
+  have "zH dvd c" using zero_test assms(1) by blast
+  then obtain q where c: "c = zH * q" by (rule dvdE)
   have "degree q \<le> D - N"
     using assms(2) zH_nonzero by (cases "q = 0") (auto simp: c degree_mult_eq degree_zH)
   then show ?thesis by (auto simp: ac_accept_def c mult.commute)
@@ -220,7 +223,8 @@ proof (rule one_round_bound)
   have "?d \<noteq> 0"
   proof
     assume "?d = 0"
-    then have "zH dvd c" by (simp add: mult.commute)
+    then have "c = q * zH" by simp
+    then have "zH dvd c" by (metis dvd_triv_right)
     then show False using zero_test false by blast
   qed
   moreover have "degree ?d \<le> D"

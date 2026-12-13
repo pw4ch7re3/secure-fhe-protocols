@@ -17,11 +17,17 @@ lemma in_polys_lt: "p \<in> polys_lt n \<longleftrightarrow> p = 0 \<or> degree 
 proof
   assume p: "p \<in> polys_lt n"
   show "p = 0 \<or> degree p < n"
-  proof (rule disjCI)
-    assume "p \<noteq> 0"
-    then have "coeff p (degree p) \<noteq> 0" by simp
-    then show "degree p < n" using p by (meson not_le polys_lt_def mem_Collect_eq)
-  qed
+  proof (cases "p = 0")
+    case False
+    then have cz: "coeff p (degree p) \<noteq> 0" by simp
+    have "degree p < n"
+    proof (rule ccontr)
+      assume "\<not> degree p < n"
+      then have "coeff p (degree p) = 0" using p by (simp add: polys_lt_def)
+      then show False using cz by simp
+    qed
+    then show ?thesis by simp
+  qed simp
 qed (auto simp: polys_lt_def coeff_eq_0)
 
 lemma polys_lt_0: "polys_lt 0 = {0}"
@@ -52,7 +58,12 @@ abbreviation U :: "'a::finite pmf" where "U \<equiv> pmf_of_set UNIV"
 lemma pair_pmf_of_set:
   assumes "finite A" "A \<noteq> {}" "finite B" "B \<noteq> {}"
   shows "pair_pmf (pmf_of_set A) (pmf_of_set B) = pmf_of_set (A \<times> B)"
-  by (rule pmf_eqI) (use assms in \<open>auto simp: pmf_pair card_cartesian_product split: split_indicator\<close>)
+proof (rule pmf_eqI)
+  fix x :: "'a \<times> 'b"
+  obtain a b where x: "x = (a, b)" by (cases x)
+  show "pmf (pair_pmf (pmf_of_set A) (pmf_of_set B)) x = pmf (pmf_of_set (A \<times> B)) x"
+    using assms by (simp add: x pmf_pair card_cartesian_product indicator_def)
+qed
 
 lemma upoly_Suc:
   "upoly (Suc n) = map_pmf (\<lambda>(x, p). pCons x p) (pair_pmf U (upoly n :: 'a::{finite,zero} poly pmf))"
@@ -114,10 +125,10 @@ proof -
     unfolding upoly_def by (rule map_pmf_of_set_inj) (auto intro: inj_onI simp: finite_polys_lt polys_lt_ne)
   also have "(\<lambda>p. p + e) ` polys_lt n = polys_lt n"
   proof (intro equalityI subsetI)
-    fix p assume "p \<in> (\<lambda>p. p + e) ` polys_lt n"
+    fix p :: "'a poly" assume "p \<in> (\<lambda>p. p + e) ` polys_lt n"
     then show "p \<in> polys_lt n" using assms by (auto simp: polys_lt_def)
   next
-    fix p assume "p \<in> polys_lt n"
+    fix p :: "'a poly" assume "p \<in> polys_lt n"
     then have "p - e \<in> polys_lt n" using assms by (auto simp: polys_lt_def)
     then show "p \<in> (\<lambda>p. p + e) ` polys_lt n" by (auto simp: image_iff intro: bexI[of _ "p - e"])
   qed
@@ -193,7 +204,7 @@ lemma renc_on_H:
   assumes "vars_lt C k" "h \<in> H"
   shows "poly (evalP C (\<lambda>i. renc (a i) (\<rho>s ! i))) h = evalV C a h"
   unfolding poly_evalP
-  by (rule evalV_cong) (use assms in \<open>auto simp: renc_def REcd_values\<close>)
+  by (rule evalV_cong) (use assms in \<open>auto simp: renc_def poly_Ecd zH_root vars_lt_def\<close>)
 
 lemma evalV_list:
   assumes "vars_lt C k"
@@ -242,36 +253,58 @@ lemma divmod_bij: "bij_betw (\<lambda>(q, r). q * zH + r) (polys_lt m \<times> p
 proof (rule bij_betw_imageI)
   show "inj_on (\<lambda>(q, r). q * zH + r) (polys_lt m \<times> polys_lt N)"
   proof (rule inj_onI, clarify)
-    fix q r q' r' assume r: "r \<in> polys_lt N" "r' \<in> polys_lt N" and eq: "q * zH + r = q' * zH + r'"
-    have "(q - q') * zH = r' - r" using eq by (simp add: algebra_simps)
-    moreover have "r' - r \<in> polys_lt N" using r by (auto simp: polys_lt_def)
-    ultimately have "q - q' = 0"
-      using zH_nonzero by (auto simp: in_polys_lt degree_mult_eq degree_zH)
+    fix q r q' r' :: "'a poly" assume r: "r \<in> polys_lt N" "r' \<in> polys_lt N" and eq: "q * zH + r = q' * zH + r'"
+    have eq': "(q - q') * zH = r' - r" using eq by (simp add: algebra_simps)
+    have rr: "r' - r \<in> polys_lt N" using r by (auto simp: polys_lt_def)
+    have "q - q' = 0"
+    proof (rule ccontr)
+      assume ne: "q - q' \<noteq> 0"
+      have "degree ((q - q') * zH) = degree (q - q') + N"
+        using ne zH_nonzero by (simp add: degree_mult_eq degree_zH)
+      moreover have "(q - q') * zH \<noteq> 0" using ne zH_nonzero by simp
+      ultimately show False using eq' rr by (auto simp: in_polys_lt)
+    qed
     then show "q = q' \<and> r = r'" using eq by simp
   qed
   show "(\<lambda>(q, r). q * zH + r) ` (polys_lt m \<times> polys_lt N) = polys_lt (m + N)"
   proof (intro equalityI subsetI)
-    fix g assume "g \<in> (\<lambda>(q, r). q * zH + r) ` (polys_lt m \<times> polys_lt N)"
+    fix g :: "'a poly" assume "g \<in> (\<lambda>(q, r). q * zH + r) ` (polys_lt m \<times> polys_lt N)"
     then obtain q r where g: "g = q * zH + r" "q \<in> polys_lt m" "r \<in> polys_lt N" by auto
-    have "q * zH = 0 \<or> degree (q * zH) < m + N"
-      using g(2) zH_nonzero by (auto simp: in_polys_lt degree_mult_eq degree_zH)
-    moreover have "r = 0 \<or> degree r < m + N" using g(3) by (auto simp: in_polys_lt)
-    ultimately show "g \<in> polys_lt (m + N)"
-      unfolding g(1) in_polys_lt by (metis add_0 degree_add_less add.right_neutral)
+    have qz: "q * zH = 0 \<or> degree (q * zH) < m + N"
+    proof (cases "q = 0")
+      case False
+      then have "degree q < m" using g(2) by (simp add: in_polys_lt)
+      then show ?thesis using False zH_nonzero by (simp add: degree_mult_eq degree_zH)
+    qed simp
+    have rr: "degree r < m + N" using g(3) N_pos by (auto simp: in_polys_lt)
+    show "g \<in> polys_lt (m + N)"
+      unfolding g(1) in_polys_lt
+    proof (cases "q * zH = 0")
+      case True
+      then show "q * zH + r = 0 \<or> degree (q * zH + r) < m + N" using rr by (metis add_0_left)
+    next
+      case False
+      then have "degree (q * zH) < m + N" using qz by simp
+      then show "q * zH + r = 0 \<or> degree (q * zH + r) < m + N" using rr by (simp add: degree_add_less)
+    qed
   next
-    fix g assume g: "g \<in> polys_lt (m + N)"
+    fix g :: "'a poly" assume g: "g \<in> polys_lt (m + N)"
     have "g mod zH \<in> polys_lt N"
       using degree_mod_less[OF zH_nonzero, of g] by (auto simp: in_polys_lt degree_zH)
     moreover have "g div zH \<in> polys_lt m"
     proof (cases "g div zH = 0")
       case False
-      have "degree (g div zH * zH) = degree (g - g mod zH)" by (simp add: div_mult_mod_eq[of g zH, symmetric])
+      have "g div zH * zH = g - g mod zH" by (metis add_diff_cancel_right' div_mult_mod_eq)
+      then have "degree (g div zH * zH) = degree (g - g mod zH)" by (rule arg_cong)
       also have "\<dots> < m + N"
-        using g \<open>g mod zH \<in> polys_lt N\<close> by (intro degree_diff_less) (auto simp: in_polys_lt, use N_pos in linarith)
+      proof (rule degree_diff_less)
+        show "degree g < m + N" using g N_pos by (auto simp: in_polys_lt)
+        show "degree (g mod zH) < m + N" using \<open>g mod zH \<in> polys_lt N\<close> N_pos by (auto simp: in_polys_lt)
+      qed
       finally show ?thesis using False zH_nonzero by (simp add: in_polys_lt degree_mult_eq degree_zH)
     qed (simp add: in_polys_lt)
     ultimately show "g \<in> (\<lambda>(q, r). q * zH + r) ` (polys_lt m \<times> polys_lt N)"
-      by (auto simp: image_iff intro!: bexI[of _ "(g div zH, g mod zH)"])
+      by - (rule image_eqI[where x="(g div zH, g mod zH)"], simp_all)
   qed
 qed
 
@@ -290,20 +323,26 @@ lemma mod_eval_law:
   assumes "0 < m" "\<alpha> \<in> chal"
   shows "map_pmf (\<lambda>g. (g mod zH, poly g \<alpha>)) (upoly (m + N)) = pair_pmf (upoly N) U"
 proof -
+  have mdr: "r mod zH = r" if "r \<in> polys_lt N" for r :: "'a poly"
+    using that by (cases "r = 0") (auto simp: in_polys_lt degree_zH intro!: mod_poly_less)
   have md: "(q * zH + r) mod zH = r" if "r \<in> polys_lt N" for q r :: "'a poly"
-  proof -
-    have "r mod zH = r"
-      using that zH_nonzero by (cases "r = 0") (auto simp: in_polys_lt degree_zH intro: mod_poly_less)
-    then show ?thesis by (simp add: mod_mult_self4)
-  qed
+    using mdr[OF that] by (simp add: mod_mult_self4)
   have "map_pmf (\<lambda>g. (g mod zH, poly g \<alpha>)) (upoly (m + N))
           = map_pmf (\<lambda>(q, r). (r, poly zH \<alpha> * poly q \<alpha> + poly r \<alpha>)) (pair_pmf (upoly m) (upoly N))"
   proof -
-    have "\<And>x. x \<in> set_pmf (pair_pmf (upoly m) (upoly N)) \<Longrightarrow>
-            ((\<lambda>g. (g mod zH, poly g \<alpha>)) \<circ> (\<lambda>(q, r). q * zH + r)) x
+    have "map_pmf (\<lambda>g. (g mod zH, poly g \<alpha>)) (upoly (m + N))
+            = map_pmf ((\<lambda>g. (g mod zH, poly g \<alpha>)) \<circ> (\<lambda>(q, r). q * zH + r)) (pair_pmf (upoly m) (upoly N))"
+      by (simp only: upoly_divmod pmf.map_comp)
+    also have "\<dots> = map_pmf (\<lambda>(q, r). (r, poly zH \<alpha> * poly q \<alpha> + poly r \<alpha>)) (pair_pmf (upoly m) (upoly N))"
+    proof (rule pmf.map_cong[OF refl])
+      fix x :: "'a poly \<times> 'a poly" assume "x \<in> set_pmf (pair_pmf (upoly m) (upoly N))"
+      then obtain q r where x: "x = (q, r)" "r \<in> polys_lt N"
+        by (cases x) (auto simp: upoly_def finite_polys_lt polys_lt_ne)
+      show "((\<lambda>g. (g mod zH, poly g \<alpha>)) \<circ> (\<lambda>(q, r). q * zH + r)) x
               = (\<lambda>(q, r). (r, poly zH \<alpha> * poly q \<alpha> + poly r \<alpha>)) x"
-      by (auto simp: upoly_def finite_polys_lt polys_lt_ne md algebra_simps)
-    then show ?thesis by (simp add: upoly_divmod pmf.map_comp cong: pmf.map_cong)
+        using md[OF x(2), of q] by (simp add: x algebra_simps)
+    qed
+    finally show ?thesis .
   qed
   also have "\<dots> = bind_pmf (upoly N) (\<lambda>r. map_pmf (\<lambda>q. (r, poly zH \<alpha> * poly q \<alpha> + poly r \<alpha>)) (upoly m))"
     by (simp add: map_pair_fst_indep)
@@ -339,9 +378,11 @@ definition ip_sim :: "'a circ \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> 
 
 lemma pCons_div_X: "pCons a p div [:0, 1:] = (p :: 'a poly)"
 proof -
-  have "pCons a p = p * [:0, 1:] + [:a:]" by (simp add: mult_pCons_right)
-  moreover have "[:a:] div [:0, 1:] = 0" by (simp add: div_poly_less)
-  ultimately show ?thesis by (simp add: div_add_self1[symmetric] div_mult_self1)
+  have "pCons a p = [:a:] + p * [:0, 1:]" by (simp add: mult_pCons_right)
+  moreover have "[:a:] div [:0, 1:] = (0 :: 'a poly)" by (rule div_poly_less) simp
+  moreover have "([:a:] + p * [:0, 1:]) div [:0, 1:] = p + [:a:] div [:0, 1:]"
+    by (rule div_mult_self1) simp
+  ultimately show ?thesis by simp
 qed
 
 theorem ip_hvzk:
@@ -375,15 +416,27 @@ proof -
       then have "degree (?c mod zH) < N" using N_pos by auto
       moreover have "poly (?c mod zH) h = evalV C a h" if "h \<in> H" for h
       proof -
-        have "?c = ?c div zH * zH + ?c mod zH" by simp
+        have "?c = ?c div zH * zH + ?c mod zH" by (rule div_mult_mod_eq[symmetric])
         then have "poly ?c h = poly (?c mod zH) h" using zH_root[OF that] by (metis add_0 mult_zero_right poly_add poly_mult)
         then show ?thesis using renc_on_H[OF vars that] by simp
       qed
       ultimately show ?thesis unfolding E_def by (rule Ecd_unique)
     qed
-    have fmod: "?f mod zH = g mod zH + smult \<beta> E" using cmod by (simp add: mod_add_eq[symmetric] mod_smult_left)
     have gmod_deg: "degree (g mod zH) < N"
       using degree_mod_less[OF zH_nonzero, of g] N_pos by (cases "g mod zH = 0") (auto simp: degree_zH)
+    have fmod: "?f mod zH = g mod zH + smult \<beta> E"
+    proof -
+      have "?f mod zH = (g mod zH + smult \<beta> ?c mod zH) mod zH" by (simp only: mod_add_eq)
+      also have "smult \<beta> ?c mod zH = smult \<beta> E" by (simp only: mod_smult_left cmod)
+      also have "(g mod zH + smult \<beta> E) mod zH = g mod zH + smult \<beta> E"
+      proof (rule mod_poly_less)
+        have "degree (smult \<beta> E) < N"
+          using degree_Ecd[of "evalV C a"] degree_smult_le[of \<beta> E] unfolding E_def by linarith
+        then show "degree (g mod zH + smult \<beta> E) < degree zH"
+          using gmod_deg by (simp add: degree_zH degree_add_less)
+      qed
+      finally show ?thesis .
+    qed
     have mu: "(\<Sum>h\<in>H. poly g h) = of_nat N * coeff (g mod zH + smult \<beta> E) 0"
     proof -
       have "(\<Sum>h\<in>H. poly g h) = (\<Sum>h\<in>H. poly (g mod zH) h)"
@@ -410,8 +463,15 @@ proof -
     qed
     have cev: "poly ?c \<alpha> = evalV C (\<lambda>i _. map (\<lambda>i. poly (?ah i) \<alpha>) [0..<k] ! i) \<alpha>"
       by (simp add: poly_evalP evalV_list[OF vars])
-    show ?thesis
-      using N_nonzero by (simp add: Let_def fmod mu qa Rsplit cev algebra_simps)
+    have muN: "of_nat N * coeff ?R 0 / of_nat N = coeff ?R 0" using N_nonzero by simp
+    have fev: "poly ?f \<alpha> = poly g \<alpha> + \<beta> * poly ?c \<alpha>" by simp
+    have num: "poly ?f \<alpha> - poly ?R \<alpha> = poly g \<alpha> + \<beta> * evalV C (\<lambda>i _. map (\<lambda>i. poly (?ah i) \<alpha>) [0..<k] ! i) \<alpha>
+        - poly (?R div [:0, 1:]) \<alpha> * \<alpha> - of_nat N * coeff ?R 0 / of_nat N"
+      unfolding fev cev muN Rsplit by simp
+    have q4: "poly (?f div zH) \<alpha> = (poly g \<alpha> + \<beta> * evalV C (\<lambda>i _. map (\<lambda>i. poly (?ah i) \<alpha>) [0..<k] ! i) \<alpha>
+        - poly (?R div [:0, 1:]) \<alpha> * \<alpha> - of_nat N * coeff ?R 0 / of_nat N) / poly zH \<alpha>"
+      unfolding qa num ..
+    show ?thesis unfolding Let_def mu fmod q4 by (rule refl)
   qed
   have "ip_view C k a D \<beta> \<alpha> = bind_pmf (replicate_pmf k (upoly N)) (\<lambda>\<rho>s.
           map_pmf (\<lambda>(R, y). let es = map (\<lambda>i. poly (renc (a i) (\<rho>s ! i)) \<alpha>) [0..<k];
@@ -428,9 +488,8 @@ proof -
   also have "map_pmf (\<lambda>(R, y). (R + smult \<beta> E, y)) (pair_pmf (upoly N) U) = pair_pmf (upoly N) U"
   proof -
     have "smult \<beta> E \<in> polys_lt N" using Elt by (auto simp: polys_lt_def)
-    then show ?thesis
-      by (simp add: map_pair_fst_indep pair_pmf_def map_bind_pmf bind_map_pmf[symmetric]
-                    shift_upoly map_pmf_def[symmetric] split_def)
+    moreover have "(\<lambda>(R, y). (R + smult \<beta> E, y)) = map_prod (\<lambda>p. p + smult \<beta> E) id" by auto
+    ultimately show ?thesis by (simp add: map_pair shift_upoly)
   qed
   also have "bind_pmf (replicate_pmf k (upoly N)) (\<lambda>\<rho>s. map_pmf (\<lambda>(R, y).
             let es = map (\<lambda>i. poly (renc (a i) (\<rho>s ! i)) \<alpha>) [0..<k]; \<mu> = of_nat N * coeff R 0;

@@ -28,17 +28,20 @@ proof -
     by (simp add: sum.distrib chal_fin Int_def)
   ultimately have "pmf (bind_pmf (pmf_of_set chal) G) True \<le> (real m + ?c * e) / ?c"
     using bad card_chal_pos by (smt (verit) divide_right_mono of_nat_le_iff of_nat_0_le_iff)
-  also have "\<dots> = real m / ?c + e" using card_chal_pos by (simp add: field_simps)
+  also have "\<dots> = real m / ?c + e" using card_chal_pos chal_ne by (simp add: add_divide_distrib)
   finally show ?thesis .
 qed
 
 lemma bad_card:
   assumes "finite {x. Q x}" "card {x. Q x} \<le> m"
   shows "card {\<gamma>\<in>chal. Q \<gamma>} \<le> m"
-  using card_mono[OF assms(1), of "{\<gamma>\<in>chal. Q \<gamma>}"] assms(2) by auto
+proof -
+  have "card {\<gamma>\<in>chal. Q \<gamma>} \<le> card {x. Q x}" by (rule card_mono[OF assms(1)]) auto
+  then show ?thesis using assms(2) by linarith
+qed
 
 lemma degree_sum_lessThan:
-  "(\<And>i. i < k \<Longrightarrow> degree (f i :: 'a poly) \<le> D) \<Longrightarrow> degree (\<Sum>i<k. f i) \<le> D"
+  fixes k :: nat shows "(\<And>i. i < k \<Longrightarrow> degree (f i :: 'a poly) \<le> D) \<Longrightarrow> degree (\<Sum>i<k. f i) \<le> D"
   by (rule degree_sum_le) auto
 
 lemma ac_sound_pt:
@@ -70,7 +73,12 @@ proof -
   have d3: "degree (aa j ^ 3) \<le> 3 * (2 * N - 1)" for j
     using degree_power_le[of "aa j" 3] assms(2)[of j] by simp
   have s1: "degree (\<Sum>j<length (bdec B). smult (of_nat (bdec B ! j)) (aa j)) \<le> 3 * (2 * N - 1)"
-    by (rule degree_sum_lessThan) (use assms(2) in \<open>auto intro: order.trans[OF degree_smult_le]\<close>)
+  proof (rule degree_sum_lessThan)
+    fix j
+    have "degree (aa j) \<le> 3 * (2 * N - 1)" using assms(2)[of j] by linarith
+    then show "degree (smult (of_nat (bdec B ! j)) (aa j)) \<le> 3 * (2 * N - 1)"
+      by (rule order.trans[OF degree_smult_le])
+  qed
   have s2: "degree (\<Sum>j<length (bdec B). smult (\<beta> ^ Suc j) (aa j ^ 3 - aa j)) \<le> 3 * (2 * N - 1)"
   proof (rule degree_sum_lessThan)
     fix j
@@ -118,13 +126,18 @@ proof -
   let ?u = "map (\<lambda>j. poly (aa i0 j) h0) [0..<?l]"
   define S where "S n = (if n = 0 then poly (a i0) h0 - wsum ?u (bdec B)
                          else poly (aa i0 (n - 1)) h0 ^ 3 - poly (aa i0 (n - 1)) h0)" for n
-  have "\<not> ((\<forall>j\<in>set ?u. j ^ 3 - j = 0) \<and> poly (a i0) h0 = wsum ?u (bdec B))"
-    using false(3) linf_decomp_iff[of B "poly (a i0) h0"] by auto
+  have nd: "\<not> ((\<forall>j\<in>set ?u. j ^ 3 - j = 0) \<and> poly (a i0) h0 = wsum ?u (bdec B))"
+  proof
+    assume H: "(\<forall>j\<in>set ?u. j ^ 3 - j = 0) \<and> poly (a i0) h0 = wsum ?u (bdec B)"
+    have "small B (poly (a i0) h0)"
+      by (rule iffD2[OF linf_decomp_iff], rule exI[of _ ?u]) (use H in simp)
+    then show False using false(3) by simp
+  qed
   then obtain n where n: "n < Suc ?l" "S n \<noteq> 0"
   proof (cases "poly (a i0) h0 = wsum ?u (bdec B)")
     case True
-    then obtain j where "j < ?l" "poly (aa i0 j) h0 ^ 3 - poly (aa i0 j) h0 \<noteq> 0"
-      using \<open>\<not> _\<close> by auto
+    then have "\<exists>x\<in>set ?u. x ^ 3 - x \<noteq> 0" using nd by blast
+    then obtain j where "j < ?l" "poly (aa i0 j) h0 ^ 3 - poly (aa i0 j) h0 \<noteq> 0" by auto
     then show ?thesis using that[of "Suc j"] by (simp add: S_def)
   next
     case False
@@ -133,7 +146,7 @@ proof -
   have inner: "poly (linf_inner B (a i0) (aa i0) \<beta>) h0 = (\<Sum>n<Suc ?l. \<beta> ^ n * S n)" for \<beta>
     by (simp add: poly_linf_inner S_def)
   have badb: "card {\<beta>\<in>chal. (\<Sum>n<Suc ?l. \<beta> ^ n * S n) = 0} \<le> ?l"
-    using batch_roots[OF n] by (intro bad_card) auto
+    using batch_roots[where i=n and k="Suc ?l" and s=S, OF n] by (intro bad_card) auto
   have step: "pmf (bind_pmf (pmf_of_set chal) (\<lambda>\<gamma>.
                   one_round (ac_accept (linf_poly k B a aa \<beta> \<gamma>) (q \<beta> \<gamma>)))) True
               \<le> real (k - 1) / ?c + real ?D / ?c"
@@ -144,7 +157,7 @@ proof -
     have outer: "poly (linf_poly k B a aa \<beta> \<gamma>) h0 = (\<Sum>i<k. \<gamma> ^ i * s i)" for \<gamma>
       by (simp add: linf_poly_def poly_sum s_def)
     have badg: "card {\<gamma>\<in>chal. (\<Sum>i<k. \<gamma> ^ i * s i) = 0} \<le> k - 1"
-      using batch_roots[OF false(1) si0] by (intro bad_card) auto
+      using batch_roots[where i=i0 and k=k and s=s, OF false(1) si0] by (intro bad_card) auto
     show ?thesis
     proof (rule batch_then[OF badg])
       show "0 \<le> real ?D / ?c" by simp
@@ -188,8 +201,8 @@ proof -
         using U[OF i h] by (intro nth_equalityI) (auto simp: aah)
       moreover have "poly (aa i j) h ^ 3 - poly (aa i j) h = 0" if "j < ?l" for j
         using U[OF i h] that by (auto simp: aah)
-      ultimately show ?thesis using U[OF i h]
-        by (simp add: poly_linf_inner del: sum.lessThan_Suc)
+      ultimately show ?thesis using U[OF i h] unfolding poly_linf_inner
+        by (intro sum.neutral ballI) (auto simp del: sum.lessThan_Suc)
     qed
     then show ?thesis by (simp add: linf_poly_def poly_sum)
   qed
@@ -339,19 +352,19 @@ proof -
     have ev: "poly (l2_ac k B u \<gamma>) h0 = (\<Sum>i<k. \<gamma> ^ i * S i)" for \<gamma>
       by (simp add: l2_ac_def poly_sum S_def cv[OF h0(1)])
     have bad: "card {\<gamma>\<in>chal. (\<Sum>i<k. \<gamma> ^ i * S i) = 0} \<le> k - 1"
-      using batch_roots[OF false(1), of S] h0(2) by (intro bad_card) (auto simp: S_def)
+      using batch_roots[where i=i0 and k=k and s=S] false(1) h0(2) by (intro bad_card) (auto simp: S_def)
     show ?thesis unfolding l2_game_def
     proof (rule batch_then[OF bad])
       fix \<gamma> assume "\<gamma> \<in> chal" "\<not> (\<Sum>i<k. \<gamma> ^ i * S i) = 0"
       then have nz: "poly (l2_ac k B u \<gamma>) h0 \<noteq> 0" by (simp add: ev)
-      have "pmf (one_round (ac_accept (l2_ac k B u \<gamma>) (qa \<gamma>))) True \<le> real D2 / ?c"
+      have ac: "pmf (one_round (ac_accept (l2_ac k B u \<gamma>) (qa \<gamma>))) True \<le> real D2 / ?c"
         by (rule ac_sound_pt[OF h0(1) nz ND degree_l2_ac[OF du] dqa])
-      then show "pmf (bind_pmf (pmf_of_set chal) (\<lambda>\<alpha>1. two_round (\<lambda>\<beta> \<alpha>2.
+      have le1: "real D2 / ?c \<le> (1 + real D2) / ?c" by (rule divide_right_mono) simp_all
+      show "pmf (bind_pmf (pmf_of_set chal) (\<lambda>\<alpha>1. two_round (\<lambda>\<beta> \<alpha>2.
           ac_accept (l2_ac k B u \<gamma>) (qa \<gamma>) \<alpha>1 \<and>
           ip_accept (l2_ip k B a u \<gamma>) (g \<gamma> \<alpha>1) (\<mu> \<gamma> \<alpha>1) (qi \<gamma> \<alpha>1 \<beta>) (ri \<gamma> \<alpha>1 \<beta>) \<beta> \<alpha>2))) True
           \<le> (1 + real D2) / ?c"
-        using and_left[of "ac_accept (l2_ac k B u \<gamma>) (qa \<gamma>)"] card_chal_pos
-        by (smt (verit, best) divide_right_mono of_nat_0_le_iff)
+        by (rule order.trans[OF and_left]) (use ac le1 in linarith)
     qed simp
   next
     case False
@@ -388,7 +401,7 @@ proof -
       finally show ?thesis .
     qed
     have bad: "card {\<gamma>\<in>chal. (\<Sum>i<k. \<gamma> ^ i * s i) = 0} \<le> k - 1"
-      using batch_roots[OF false(1) s0] by (intro bad_card) auto
+      using batch_roots[where i=i0 and k=k and s=s, OF false(1) s0] by (intro bad_card) auto
     show ?thesis unfolding l2_game_def
     proof (rule batch_then[OF bad])
       fix \<gamma> assume "\<gamma> \<in> chal" "\<not> (\<Sum>i<k. \<gamma> ^ i * s i) = 0"
@@ -430,26 +443,28 @@ lemma degree_lin_ip:
   unfolding lin_ip_def
 proof (rule degree_sum_lessThan)
   fix i
+  have w: "degree (lin_w (M i) v) \<le> N - 1"
+    using degree_Ecd[of "\<lambda>h. \<Sum>j<N. M i j (idx h) * v ^ j"] unfolding lin_w_def by linarith
+  have vv: "degree (lin_v v) \<le> N - 1"
+    using degree_Ecd[of "\<lambda>h. v ^ idx h"] unfolding lin_v_def by linarith
   have "degree (lin_w (M i) v * a i) \<le> D1"
-    using degree_mult_le[of "lin_w (M i) v" "a i"] degree_Ecd assms(1)[of i]
-    unfolding lin_w_def by (smt (verit) add_le_mono le_trans less_imp_le_nat le_diff_conv Suc_leI)
+    using degree_mult_le[of "lin_w (M i) v" "a i"] w assms(1)[of i] by linarith
   moreover have "degree (lin_v v * b i) \<le> D1"
-    using degree_mult_le[of "lin_v v" "b i"] degree_Ecd assms(2)[of i]
-    unfolding lin_v_def by (smt (verit) add_le_mono le_trans less_imp_le_nat le_diff_conv Suc_leI)
+    using degree_mult_le[of "lin_v v" "b i"] vv assms(2)[of i] by linarith
   ultimately have "degree (lin_w (M i) v * a i - lin_v v * b i) \<le> D1" by (rule degree_diff_le)
   then show "degree (smult (\<gamma> ^ i) (lin_w (M i) v * a i - lin_v v * b i)) \<le> D1"
     by (rule order.trans[OF degree_smult_le])
 qed
 
 lemma lin_inner:
-  "(\<Sum>h\<in>H. poly (lin_w Mi v * ai - lin_v v * bi) h)
+  "(\<Sum>h\<in>H. poly (lin_w Mi v) h * poly ai h - poly (lin_v v) h * poly bi h)
      = (\<Sum>j<N. v ^ j * ((\<Sum>l<N. Mi j l * poly ai (hs l)) - poly bi (hs j)))"
 proof -
-  have "(\<Sum>h\<in>H. poly (lin_w Mi v * ai - lin_v v * bi) h)
+  have "(\<Sum>h\<in>H. poly (lin_w Mi v) h * poly ai h - poly (lin_v v) h * poly bi h)
           = (\<Sum>l<N. (\<Sum>j<N. Mi j l * v ^ j) * poly ai (hs l) - v ^ l * poly bi (hs l))"
     by (simp add: sum_H_enum lin_w_def lin_v_def poly_Ecd hs_in idx_hs)
   also have "\<dots> = (\<Sum>l<N. \<Sum>j<N. v ^ j * (Mi j l * poly ai (hs l))) - (\<Sum>j<N. v ^ j * poly bi (hs j))"
-    by (simp add: sum_subtractf sum_distrib_right mult_ac)
+    by (simp add: sum_subtractf sum_distrib_right sum_distrib_left mult_ac)
   also have "\<dots> = (\<Sum>j<N. v ^ j * ((\<Sum>l<N. Mi j l * poly ai (hs l)) - poly bi (hs j)))"
     by (subst sum.swap) (simp add: sum_subtractf sum_distrib_left right_diff_distrib)
   finally show ?thesis .
@@ -471,7 +486,7 @@ proof -
   define t where "t i v = (\<Sum>j<N. v ^ j * E i j)" for i v
   have E0: "E i0 j0 \<noteq> 0" using false(3) by (simp add: E_def)
   have badv: "card {v\<in>chal. t i0 v = 0} \<le> N - 1"
-    using batch_roots[OF false(2), of "E i0"] E0 by (intro bad_card) (auto simp: t_def)
+    using batch_roots[where i=j0 and k=N and s="E i0", OF false(2) E0] by (intro bad_card) (auto simp: t_def)
   have ev: "(\<Sum>h\<in>H. poly (lin_ip k M a b v \<gamma>) h) = (\<Sum>i<k. \<gamma> ^ i * t i v)" for v \<gamma>
   proof -
     have "(\<Sum>h\<in>H. poly (lin_ip k M a b v \<gamma>) h)
@@ -486,7 +501,7 @@ proof -
     if "v \<in> chal" "\<not> t i0 v = 0" for v
   proof -
     have badg: "card {\<gamma>\<in>chal. (\<Sum>i<k. \<gamma> ^ i * t i v) = 0} \<le> k - 1"
-      using batch_roots[OF false(1), of "\<lambda>i. t i v"] that(2) by (intro bad_card) auto
+      using batch_roots[where i=i0 and k=k and s="\<lambda>i. t i v", OF false(1) that(2)] by (intro bad_card) auto
     show ?thesis
     proof (rule batch_then[OF badg])
       fix \<gamma> assume "\<gamma> \<in> chal" "\<not> (\<Sum>i<k. \<gamma> ^ i * t i v) = 0"
