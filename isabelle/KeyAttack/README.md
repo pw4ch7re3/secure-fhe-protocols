@@ -32,6 +32,10 @@ every key with a known trapdoor.
 | `General_Impossibility.thy` | F3, scheme-independent. The sender's answer depends on a receiver-supplied public value and is released only if a relation holds. If some distribution yields values with a trapdoor that tells the answers for two inputs apart (up to beta), then for every relation that honest receivers satisfy with probability `1 - alpha` the trapdoor receiver wins the stand-alone game with advantage at least `1 - alpha - dist - beta - e^eps beta`, where `dist` is the advantage of an explicit distinguisher between honest and trapdoor values (`general_impossibility`, `general_not_dp_close`) |
 | `General_Compiler.thy` | F2, scheme-independent. Locale `compiler`: a source `Src` of the public value, a relation, the sender's answer, an ideal mechanism `M`, the mechanism on the real value `out`, and a simulated answer. If `out` and `M` are `(eps, 0)`-close for statements in the relation, the protocol has sender's privacy (Definition 11, dummy adversary, witness given to the relation check) with slack `e^eps * rr_adv`, where `rr_adv` is the advantage in telling the real answer from the simulated answer on the real output (`compiler_sender_private`, `compiler_sender_private_bound`) |
 | `UC_Style.thy` | The same with a proof instead of the witness and a simulator fixed before the environment. The receiver sends an encryption of its witness under the setup key and a proof; the simulator draws the setup with its trapdoor, runs each stage of the environment once and decrypts. Slack `e^eps * (rr_adv + soundness error)` (`uc_sender_private`) |
+| `UC_Adversaries.thy` | The UC-style theorem for every adversary. An adversary sits between the environment and the protocol; its absorption into the environment is an equality of distributions (`real_uc_absorb`, the paper's Theorem 6 without a hypothesis on the execution model). `uc_sender_private_all`: for every adversary there is a simulator (the adversary run inside the trapdoor simulator) such that for every environment both directions hold |
+| `CKKS_UC.thy` | The repaired CKKS protocol of FHE_DPHE is a case of the locale `compiler` (sublocale `gc`), and its re-randomisation advantage equals the adaptive Hint-RLWE advantage of the reduction `red` (`gc_rr_adv`). Locale `ckks_uc` adds setup key, witness encryption and proof check: `ckks_uc_sender_private` (every adversary, simulator fixed before the environment, slack `e^eps * (Hint-RLWE advantage + soundness error)`), `ckks_uc_dp_prediction` (the paper's Theorem 9 for this protocol) |
+| `UC_Receiver.thy` | Receiver's privacy of the proof-carrying protocol (`uc_receiver_private`): the sender's view for two inputs differs by at most two zero-knowledge advantages, two IND-CPA advantages (adversary knows the simulation trapdoor) and one statement-hiding advantage, each for an explicit reduction (`zkA`, `cpaA`, `hideA`). `honest_no_abort`: with a complete proof system the honest run equals the run without proofs |
+| `UC_Sessions.thy` | Sequential composition by the hybrid argument (`sessions_close`): `k` sessions run by a stateful, adaptive environment are `k eps`-close with slack `beta * sum_{i<k} e^(i eps)`. Instance for the UC-style protocol with a fresh setup per session, both directions (`uc_sessions`, `uc_sessions'`) |
 
 ## What is and is not proved
 
@@ -49,25 +53,30 @@ every key with a known trapdoor.
   standard argument for witness-extended emulation); that analysis is not formalized.
   The paper's argument is a multi-round PIOP with a polynomial commitment, not a
   three-move protocol; the theorem shows the shape of the statement, not its instance.
-* `General_Compiler.thy` and `UC_Style.thy` are abstract: CKKS is not yet an interpretation
-  of the locale `compiler` (the bound of `rr_adv` by adaptive Hint-RLWE is proved for the
-  concrete protocol in session FHE_DPHE). `UC_Style.thy` models one protocol run with a
-  trusted setup; it is not a proof in a full UC framework with arbitrary concurrent
-  composition, and the encryption of the witness needs its own hiding property for the
-  receiver's privacy, which is not addressed.
+* The UC-style theorems (`UC_Style`, `UC_Adversaries`, `CKKS_UC`, `UC_Receiver`,
+  `UC_Sessions`) cover: every adversary corrupting the receiver, a simulator fixed before
+  the environment, a proof system in place of the ideal proof functionality, receiver's
+  privacy, and sequential composition of sessions with fresh setups. They assume a trusted
+  setup (the simulator draws it with the trapdoor) and state the slack in terms of the
+  adaptive Hint-RLWE advantage (an assumption of FHE_DPHE), the soundness error,
+  zero knowledge, IND-CPA of the witness encryption and hiding of the statement. Not
+  covered: concurrent (interleaved) sessions and sessions that share one setup; a
+  general-purpose UC framework with arbitrary outer protocols is not formalized. The
+  ideal functionality has the sender's input as a parameter, as in the paper, so there
+  is no simulation for a corrupted sender beyond receiver's privacy.
 * `No_Relation_Fix.thy` is a reduction statement. Whether NTRU keys `g/f` are hard to
   tell from uniform at the paper's parameters (large Q1, possibly overstretched) is a
   separate, concrete-cost question and is not addressed.
 
 ## Build
 
-The session's parent is FHE_Security. From FHE_DPHE it loads only `DP_Closeness` and
-`DPHE_Definition`; it does not depend on the Laplace theories of that session.
+The session's parent is FHE_Security. From FHE_DPHE it loads `DP_Closeness`,
+`DPHE_Definition` and, for `CKKS_UC`, `CKKS_Sender_Privacy`.
 
 ```
 isabelle build -d <AFP>/thys -d isabelle FHE_KeyAttack
 ```
 
 Status (2026-12-13, Isabelle2026): `isabelle build -d isabelle FHE_KeyAttack` finishes
-with all sixteen theories checked. The rest of FHE_DPHE (Laplace theories and later) is not
-needed and was not yet building at that date.
+with all twenty theories checked. `CKKS_UC` loads `CKKS_Sender_Privacy` of FHE_DPHE, which
+builds as well.

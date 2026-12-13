@@ -115,6 +115,7 @@ session FHE_KeyAttack in KeyAttack = FHE_Security +
     UC_Adversaries
     CKKS_UC
     UC_Receiver
+    UC_Sessions
 
 session FHE_RoundNoise in RoundNoise = FHE_Security +
   description "Repair (B) of the output mismatch in Theorem 8: M = round(f + t) with real f and real Laplace noise."

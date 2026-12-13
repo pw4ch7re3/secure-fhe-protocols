@@ -149,4 +149,20 @@ qed
 
 end
 
+text \<open>Completeness: if honest proofs verify, the honest receiver's run with the proof
+  check is the run without it (the sender never aborts), so usefulness of the
+  protocol without proofs carries over unchanged.\<close>
+
+lemma (in uc_receiver) honest_no_abort:
+  fixes V :: "'pk \<Rightarrow> 'a \<Rightarrow> 'st \<Rightarrow> 'cw \<Rightarrow> 'pf \<Rightarrow> bool"
+  assumes complete: "\<And>pf. pf \<in> set_spmf (Prove pk a st w r) \<Longrightarrow> V pk a st (Enc pk w r) pf"
+    and ll: "lossless_spmf (Prove pk a st w r)"
+  shows "bind_spmf (Prove pk a st w r) (\<lambda>pf. if V pk a st (Enc pk w r) pf then X else Y) = X"
+proof -
+  have "bind_spmf (Prove pk a st w r) (\<lambda>pf. if V pk a st (Enc pk w r) pf then X else Y)
+        = bind_spmf (Prove pk a st w r) (\<lambda>_. X)"
+    by (rule bind_spmf_cong[OF refl]) (simp add: complete)
+  then show ?thesis using ll by (simp add: bind_spmf_const lossless_weight_spmfD)
+qed
+
 end
