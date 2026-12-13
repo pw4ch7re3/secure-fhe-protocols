@@ -19,8 +19,8 @@ text \<open>
   environment and the adversary is internal to these two randomised steps.
 \<close>
 
-type_synonym ('a, 'st, 'w, 'zm, 'as, 'am) adversary =
-  "('a \<Rightarrow> 'zm \<Rightarrow> ('st \<times> 'w \<times> 'as) spmf) \<times> ('as \<Rightarrow> ('a \<times> 'a) option \<Rightarrow> 'am spmf)"
+type_synonym ('a, 'b, 'c, 'zm, 'as, 'am) adversary =
+  "('a \<Rightarrow> 'zm \<Rightarrow> ('b \<times> 'c \<times> 'as) spmf) \<times> ('as \<Rightarrow> ('a \<times> 'a) option \<Rightarrow> 'am spmf)"
 
 type_synonym ('a, 'zm, 'zs, 'am, 'out) genv =
   "('a \<Rightarrow> ('zm \<times> 'zs) spmf) \<times> ('zs \<Rightarrow> 'am \<Rightarrow> 'out spmf)"
@@ -49,31 +49,38 @@ lemma real_gen_comp: "real_gen \<theta> A Z = real_exec \<theta> (comp_env A Z)"
 text \<open>The simulator for \<open>A\<close> is the paper's simulator for the dummy adversary
   composed with \<open>A\<close> (\<open>S\<^sup>*|A\<close>); the simulator type is therefore the adversary type.\<close>
 
-sublocale gm: dphe_model "\<lambda>_ _. True" "lap_M N \<tau> \<epsilon> f" real_gen
-  "\<lambda>A Z. ideal_pre (comp_env A Z)" "\<lambda>A Z. ideal_post (comp_env A Z)" .
+abbreviation ideal_gen ::
+  "'\<theta> \<Rightarrow> ('r, 'st, 'w, 'zm, 'as, 'am) adversary \<Rightarrow> ('r, 'zm, 'zs, 'am, 'out) genv \<Rightarrow> 'out spmf" where
+  "ideal_gen \<equiv> dphe_model.ideal_exec (lap_M N \<tau> \<epsilon> f) (\<lambda>A Z. ideal_pre (comp_env A Z)) (\<lambda>A Z. ideal_post (comp_env A Z))"
 
-lemma ideal_gen_comp: "gm.ideal_exec \<theta> A Z = dm.ideal_exec \<theta> () (comp_env A Z)"
-  by (simp add: gm.ideal_exec_def dm.ideal_exec_def)
+lemma ideal_gen_comp: "ideal_gen \<theta> A Z = dm.ideal_exec \<theta> () (comp_env A Z)"
+  by (simp add: dphe_model.ideal_exec_def)
 
 theorem sender_private_all_adversaries:
-  "gm.sender_private \<epsilon> (\<lambda>A Z \<theta> D. exp \<epsilon> * hint_adv (red \<theta> (comp_env A Z) D))"
-  unfolding gm.sender_private_def
+  "dphe_model.sender_private (lap_M N \<tau> \<epsilon> f)
+     (real_gen :: '\<theta> \<Rightarrow> ('r, 'st, 'w, 'zm, 'as, 'am) adversary \<Rightarrow> ('r, 'zm, 'zs, 'am, 'out) genv \<Rightarrow> 'out spmf)
+     (\<lambda>(A :: ('r, 'st, 'w, 'zm, 'as, 'am) adversary) (Z :: ('r, 'zm, 'zs, 'am, 'out) genv). ideal_pre (comp_env A Z))
+     (\<lambda>A Z. ideal_post (comp_env A Z)) \<epsilon> (\<lambda>A Z \<theta> D. exp \<epsilon> * hint_adv (red \<theta> (comp_env A Z) D))"
+  unfolding dphe_model.sender_private_def
 proof (intro allI)
   fix A :: "('r, 'st, 'w, 'zm, 'as, 'am) adversary"
-  show "\<exists>S. \<forall>(Z :: ('r, 'zm, 'zs, 'am, 'out) genv) \<theta>.
-     cdp_close \<epsilon> (\<lambda>D. exp \<epsilon> * hint_adv (red \<theta> (comp_env A Z) D)) (real_gen \<theta> A Z) (gm.ideal_exec \<theta> S Z) \<and>
-     cdp_close \<epsilon> (\<lambda>D. exp \<epsilon> * hint_adv (red \<theta> (comp_env A Z) D)) (gm.ideal_exec \<theta> S Z) (real_gen \<theta> A Z)"
-  proof (intro exI[where x = A] allI conjI)
+  show "\<exists>S :: ('r, 'st, 'w, 'zm, 'as, 'am) adversary. \<forall>(Z :: ('r, 'zm, 'zs, 'am, 'out) genv) \<theta>.
+     cdp_close \<epsilon> (\<lambda>D. exp \<epsilon> * hint_adv (red \<theta> (comp_env A Z) D)) (real_gen \<theta> A Z) (ideal_gen \<theta> S Z) \<and>
+     cdp_close \<epsilon> (\<lambda>D. exp \<epsilon> * hint_adv (red \<theta> (comp_env A Z) D)) (ideal_gen \<theta> S Z) (real_gen \<theta> A Z)"
+  proof (rule exI[of _ A], intro allI conjI)
     fix Z :: "('r, 'zm, 'zs, 'am, 'out) genv" and \<theta>
     have sp: "dm.sender_private \<epsilon> (\<lambda>_ Z \<theta> D. exp \<epsilon> * hint_adv (red \<theta> Z D))"
       by (rule sender_private_repaired)
-    then obtain S :: unit where
-      "\<And>Z' \<theta>'. cdp_close \<epsilon> (\<lambda>D. exp \<epsilon> * hint_adv (red \<theta>' Z' D)) (real_exec \<theta>' Z') (dm.ideal_exec \<theta>' S Z')"
-      "\<And>Z' \<theta>'. cdp_close \<epsilon> (\<lambda>D. exp \<epsilon> * hint_adv (red \<theta>' Z' D)) (dm.ideal_exec \<theta>' S Z') (real_exec \<theta>' Z')"
-      unfolding dm.sender_private_def by blast
-    then show "cdp_close \<epsilon> (\<lambda>D. exp \<epsilon> * hint_adv (red \<theta> (comp_env A Z) D)) (real_gen \<theta> A Z) (gm.ideal_exec \<theta> A Z)"
-      and "cdp_close \<epsilon> (\<lambda>D. exp \<epsilon> * hint_adv (red \<theta> (comp_env A Z) D)) (gm.ideal_exec \<theta> A Z) (real_gen \<theta> A Z)"
-      by (simp_all add: real_gen_comp ideal_gen_comp)
+    from sp[unfolded dm.sender_private_def, THEN spec[where x = "()"]]
+    obtain S :: unit where S0:
+      "\<forall>(Z' :: ('r, 'st, 'w, 'as \<times> 'zs, 'out) env) \<theta>'. cdp_close \<epsilon> (\<lambda>D. exp \<epsilon> * hint_adv (red \<theta>' Z' D)) (real_exec \<theta>' Z') (dm.ideal_exec \<theta>' S Z') \<and>
+        cdp_close \<epsilon> (\<lambda>D. exp \<epsilon> * hint_adv (red \<theta>' Z' D)) (dm.ideal_exec \<theta>' S Z') (real_exec \<theta>' Z')" ..
+    have "S = ()" by simp
+    note S = S0[rule_format, THEN conjunct1, unfolded this] S0[rule_format, THEN conjunct2, unfolded this]
+    show "cdp_close \<epsilon> (\<lambda>D. exp \<epsilon> * hint_adv (red \<theta> (comp_env A Z) D)) (real_gen \<theta> A Z) (ideal_gen \<theta> A Z)"
+      using S(1)[of \<theta> "comp_env A Z"] by (simp only: real_gen_comp ideal_gen_comp)
+    show "cdp_close \<epsilon> (\<lambda>D. exp \<epsilon> * hint_adv (red \<theta> (comp_env A Z) D)) (ideal_gen \<theta> A Z) (real_gen \<theta> A Z)"
+      using S(2)[of \<theta> "comp_env A Z"] by (simp only: real_gen_comp ideal_gen_comp)
   qed
 qed
 
