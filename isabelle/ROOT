@@ -31,3 +31,4 @@ session FHE_CKKS in CKKS = "HOL-Computational_Algebra" +
     CKKS_Ring
     CKKS_Noise
     CKKS_Aut
+    CKKS_Circuit
