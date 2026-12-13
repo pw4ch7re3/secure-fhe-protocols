@@ -127,3 +127,45 @@ session FHE_RoundNoise in RoundNoise = FHE_Security +
   theories
     Rounded_Shift_Laplace
     Rounded_Output_Privacy
+
+session FHE_HintRLWE in HintRLWE = FHE_Base +
+  description "RLWE => Hint-RLWE (Theorem 1 of the reference paper, from KLSS23): Poisson summation for the Gaussian, smoothing, discrete Gaussian convolution, reduction."
+  options [timeout = 2400]
+  sessions
+    Fourier
+  theories
+    Gauss_Poisson
+    Gauss_Fourier
+    Poisson_Gauss_Bound
+    Lattice_Sums
+    Quad_Form
+    NS_Smoothing
+    DGauss
+    Conv
+    Hint_Cond
+    Hint_Split
+    Hint_RLWE
+    Negacyclic
+    Hint_Ring
+
+session FHE_DPHE_Inst in DPHE_Inst = FHE_DPHE +
+  description "Instances of the repaired CKKS protocol of FHE_DPHE: Hint-RLWE replaced by RLWE (Theorem 1, FHE_HintRLWE), and Eval = concrete CKKS circuit evaluation (FHE_CKKS)."
+  options [timeout = 1200]
+  sessions
+    FHE_HintRLWE
+    FHE_CKKS
+  theories
+    Hint_Instance
+    CKKS_Instance
+    CKKS_RLWE_Instance
+
+session FHE_CKKS_Sec in CKKS_Sec = FHE_Security +
+  description "A CKKS-style public-key scheme over Z_q[X]/(X^N+1): IND-CPA from ring-LWE and IND-CPA-D with Gaussian flooding."
+  options [timeout = 1200]
+  sessions
+    "HOL-Computational_Algebra"
+    FHE_CKKS
+  theories
+    CKKS_PKE
+    CKKS_Scheme
+    CKKS_CPA

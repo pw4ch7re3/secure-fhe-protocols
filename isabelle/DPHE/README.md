@@ -34,16 +34,27 @@ hypotheses (locale assumptions or theorem premises), and each appears in the sta
    because the receiver picks its secret key after seeing the CRS. The coefficients must
    satisfy a norm bound, the locale parameter `ok` (Hint-RLWE is false for unbounded
    coefficients); the game replaces coefficients outside the bound by `(0, 0)`, and the
-   locale assumes `rel_ok` (the relation enforces the bound) and `ok0`. Whether this
-   adaptive variant is as hard as standard Hint-RLWE is open; it is kept as an explicit
-   hardness assumption (project decision, 2026-12-13).
+   locale assumes `rel_ok` (the relation enforces the bound).
+   **Discharged in session `FHE_DPHE_Inst`** (`DPHE_Inst/Hint_Instance.thy`): with
+   `chi0..chi3` the images of spherical discrete Gaussians, Theorem 1 of session
+   `FHE_HintRLWE` bounds `hint_adv` by `rlwe_adv (red (zadv ...))` plus the statistical
+   term `1 - ((1 - eps1 t)/(1 + eps1 t))^(2n)`; theorem `sender_private_rlwe`.
 2. **Error estimation** (`eval_correct`, `err_bound` in locale `ckks_dphe`). These
    stand for the paper's Thm. 2: the evaluated ciphertext decrypts to `f(theta, x) + e`
-   with `||e||_inf <= tau`. The CKKS arithmetic that proves it is not formalized here.
-   The thread "Discharge leftover assumptions" is building it (session FHE_CKKS). It notes
-   that the paper's Lemmas 4-8 need no-wraparound side conditions (e.g.
-   `||m+m'|| + E + E' < Q_l/2` for Add), and that Lemma 8's statement drops the `Err/q_l` term
-   its own proof has.
+   with `||e||_inf <= tau`.
+   **Discharged in session `FHE_DPHE_Inst`** (`DPHE_Inst/CKKS_Instance.thy`): with `Eval`
+   the concrete CKKS circuit evaluation of session `FHE_CKKS` and `R_CKKS` containing
+   Theorem 2's hypotheses on the witness (keys_ok, noisy integral inputs with
+   `||m_i||_inf <= Bm`), `eval_correct`, `err_bound`, `emb_add` and `len_f` are proved
+   from `estim_correct` and `CKKS_Bridge`. What is left are conditions on public
+   parameters only: `phi` is a ring map on integer polynomials compatible with reduction
+   and with `q1 * (. mod Q_lout)` (the embedding of `R_{Q0}` in `R_{Q1}`), admissible
+   moduli and Galois indices, and each circuit `C theta` is well formed, ends at level
+   `lout` and has error estimate at most `tau`. Note that the paper's Lemmas 4-8 need
+   no-wraparound side conditions (e.g. `||m+m'|| + E + E' < Q_l/2` for Add), and that
+   Lemma 8's statement drops the `Err/q_l` term its own proof has.
+   `DPHE_Inst/CKKS_RLWE_Instance.thy` combines both instances:
+   `ckks_sender_private_rlwe` has RLWE as its only hardness assumption.
 3. **Argument of knowledge.** In `CKKS_Sender_Privacy.thy` the receiver's proof of
    `R_CKKS` is modelled by F_ZKAoK (the sender sees a witness `w` with `rel a st w`).
    `ZK_Knowledge_Soundness.thy` replaces it by a concrete verifier `V` and the hypothesis
@@ -83,3 +94,8 @@ hypotheses (locale assumptions or theorem premises), and each appears in the sta
 isabelle build -d <AFP>/thys -d isabelle FHE_DPHE
 ```
 Needs AFP `Differential_Privacy` and `Game_Based_Crypto`.
+
+The instances (Theorem 1 for Hint-RLWE, concrete CKKS evaluation, and both together):
+```
+isabelle build -d <AFP>/thys -d isabelle FHE_DPHE_Inst
+```
