@@ -54,3 +54,4 @@ session FHE_KeyAttack in KeyAttack = FHE_Security +
     Ring_Attack
     No_Relation_Fix
     Bounded_Hint
+    Rounding_Mismatch
