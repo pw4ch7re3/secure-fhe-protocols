@@ -28,6 +28,46 @@ session FHE_Security in Games = FHE_Base +
     LWE_Gauss
     Flooding_BC
     LWE_Gauss_BC
+    Adversary_Class
+    LP_Adversary_Class
     GSW_Core
     GSW_LP
     GSW_CPA
+
+session FHE_CKKS in CKKS = "HOL-Computational_Algebra" +
+  description "CKKS over Z[X]/(X^N+1): noise of homomorphic operations and circuit error estimation."
+  options [timeout = 1200]
+  theories
+    CKKS_Ring
+    CKKS_Noise
+    CKKS_Aut
+    CKKS_Circuit
+    CKKS_RNS
+    CKKS_Scale
+    CKKS_Bridge
+
+session FHE_PIOP_Alg in PIOP = "HOL-Computational_Algebra" +
+  description "Algebra behind the PIOPs: univariate sum check / zero test (Lemmas 1, 2), batching, norm decompositions."
+  options [timeout = 1200]
+  sessions
+    "HOL-Library"
+  theories
+    Univariate_Checks
+    PIOP_Batch
+    PIOP_Circuit
+    PIOP_Encoding
+    NTT
+
+session FHE_PIOP in "PIOP/Prob" = "HOL-Probability" +
+  description "Soundness and completeness of the paper's PIOPs."
+  options [timeout = 1200]
+  sessions
+    FHE_PIOP_Alg
+  theories
+    PIOP_Sound
+    PIOP_Compose
+    PIOP_HVZK
+    PIOP_CTPK
+    PIOP_Compile
+    PIOP_Complete
+    PIOP_HVZK_Compose
