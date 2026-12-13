@@ -59,3 +59,4 @@ session FHE_PIOP in "PIOP/Prob" = "HOL-Probability" +
     PIOP_Compose
     PIOP_HVZK
     PIOP_CTPK
+    PIOP_Compile
