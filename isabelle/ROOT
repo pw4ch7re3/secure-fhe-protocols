@@ -89,3 +89,4 @@ session FHE_HintRLWE in HintRLWE = FHE_Base +
     Hint_Cond
     Hint_Split
     Hint_RLWE
+    Negacyclic
