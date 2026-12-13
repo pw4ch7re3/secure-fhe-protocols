@@ -40,3 +40,4 @@ session FHE_HintRLWE in HintRLWE = FHE_Base +
     NS_Smoothing
     DGauss
     Conv
+    Hint_Cond
