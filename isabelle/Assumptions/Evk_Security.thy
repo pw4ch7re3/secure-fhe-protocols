@@ -94,16 +94,16 @@ fun strip :: "('pk \<times> 'evk, 'm, 'ct, 'state) full.adversary \<Rightarrow> 
 
 lemma full_ind_cpa: "full.ind_cpa \<A> = evk_game (red \<A>) True"
   by (cases \<A>)
-    (simp add: full.ind_cpa.simps key_gen_evk_def evk_game_def split_def
+    (simp add: ind_cpa.ind_cpa.simps key_gen_evk_def evk_game_def split_def
       try_spmf_bind_spmf_lossless)
 
 lemma simk_ind_cpa: "simk.ind_cpa \<A> = evk_game (red \<A>) False"
   by (cases \<A>)
-    (simp add: simk.ind_cpa.simps key_gen_sim_def evk_game_def split_def
+    (simp add: ind_cpa.ind_cpa.simps key_gen_sim_def evk_game_def split_def
       try_spmf_bind_spmf_lossless)
 
 lemma simk_ind_cpa_base: "simk.ind_cpa \<A> = base.ind_cpa (strip \<A>)"
-  by (cases \<A>) (simp add: simk.ind_cpa.simps base.ind_cpa.simps key_gen_sim_def split_def)
+  by (cases \<A>) (simp add: ind_cpa.ind_cpa.simps key_gen_sim_def split_def)
 
 lemma lossless_strip: "full.lossless \<A> \<Longrightarrow> base.lossless (strip \<A>)"
   by (cases \<A>) (simp add: full.lossless_def base.lossless_def)
