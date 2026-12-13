@@ -76,19 +76,26 @@ lemma emeasure_rlap_singleton:
   assumes b: "0 < b"
   shows "emeasure (rlap_measure b) {k} = ennreal (rlap_mass b k)"
 proof -
-  have r: "round x = k \<longleftrightarrow> x \<in> {..<real_of_int k + 1/2} - {..<real_of_int k - 1/2}" for x :: real
-    unfolding round_eq_iff by auto
-  have pre: "round -` {k} \<inter> space (lap_measure b) = {..<real_of_int k + 1/2} - {..<real_of_int k - 1/2}"
-    by (simp only: set_eq_iff vimage_singleton_eq Int_iff space_lap_measure mem_Collect_eq UNIV_I simp_thms r)
-  have "emeasure (rlap_measure b) {k} = emeasure (lap_measure b) ({..<real_of_int k + 1/2} - {..<real_of_int k - 1/2})"
-    unfolding rlap_measure_def by (subst emeasure_distr) (simp_all add: pre)
+  have pre: "round -` {k} = {..<real_of_int k + 1/2} - {..<real_of_int k - 1/2}"
+  proof (rule Set.set_eqI)
+    fix x :: real
+    have "x \<in> round -` {k} \<longleftrightarrow> round x = k" by simp
+    also have "\<dots> \<longleftrightarrow> real_of_int k - 1/2 \<le> x \<and> x < real_of_int k + 1/2" by (rule round_eq_iff)
+    also have "\<dots> \<longleftrightarrow> x \<in> {..<real_of_int k + 1/2} - {..<real_of_int k - 1/2}" by auto
+    finally show "x \<in> round -` {k} \<longleftrightarrow> x \<in> {..<real_of_int k + 1/2} - {..<real_of_int k - 1/2}" .
+  qed
+  have "emeasure (rlap_measure b) {k} = emeasure (lap_measure b) (round -` {k})"
+    unfolding rlap_measure_def by (subst emeasure_distr) simp_all
+  also have "\<dots> = emeasure (lap_measure b) ({..<real_of_int k + 1/2} - {..<real_of_int k - 1/2})"
+    by (simp only: pre)
   also have "\<dots> = emeasure (lap_measure b) {..<real_of_int k + 1/2} - emeasure (lap_measure b) {..<real_of_int k - 1/2}"
-    using prob_space.emeasure_space_1[OF prob_space_lap_measure[OF b]]
-    by (intro emeasure_Diff) (auto simp: ennreal_top_neq_one[symmetric] intro: emeasure_mono[THEN order.strict_trans1]
-          dest: prob_space.emeasure_finite[OF prob_space_lap_measure[OF b]])
+  proof -
+    interpret L: prob_space "lap_measure b" by (rule prob_space_lap_measure[OF b])
+    show ?thesis by (intro emeasure_Diff) (auto simp: L.emeasure_finite)
+  qed
   also have "\<dots> = ennreal (rlap_mass b k)"
     unfolding rlap_mass_def emeasure_lap_lessThan[OF b]
-    by (rule ennreal_minus[symmetric]) simp
+    by (rule ennreal_minus) simp
   finally show ?thesis .
 qed
 
@@ -158,8 +165,20 @@ proof (cases k "0::int" rule: linorder_cases)
     using k b by (simp add: exp_add[symmetric] field_simps)
   have e2: "exp ((real_of_int k - 1/2) / b) = exp (- 1 / (2 * b)) * exp (- \<bar>real_of_int k\<bar> / b)"
     using k b by (simp add: exp_add[symmetric] field_simps)
-  show ?thesis
-    using less k b by (simp add: rlap_mass_def laplace_CDF_def e1 e2 field_simps)
+  have "laplace_CDF b 0 (real_of_int k + 1/2) = exp ((real_of_int k + 1/2) / b) / 2"
+    using k b by (simp add: laplace_CDF_def)
+  also have "\<dots> = exp (1 / (2 * b)) * exp (- \<bar>real_of_int k\<bar> / b) / 2"
+    by (simp only: e1)
+  finally have c1: "laplace_CDF b 0 (real_of_int k + 1/2) = exp (1 / (2 * b)) * exp (- \<bar>real_of_int k\<bar> / b) / 2" .
+  have "laplace_CDF b 0 (real_of_int k - 1/2) = exp ((real_of_int k - 1/2) / b) / 2"
+    using k b by (simp add: laplace_CDF_def)
+  also have "\<dots> = exp (- 1 / (2 * b)) * exp (- \<bar>real_of_int k\<bar> / b) / 2"
+    by (simp only: e2)
+  finally have c2: "laplace_CDF b 0 (real_of_int k - 1/2) = exp (- 1 / (2 * b)) * exp (- \<bar>real_of_int k\<bar> / b) / 2" .
+  have alg: "\<And>A B E :: real. A * E / 2 - B * E / 2 = (A - B) / 2 * E" by (simp add: field_simps)
+  have "rlap_mass b k = (exp (1 / (2 * b)) - exp (- 1 / (2 * b))) / 2 * exp (- \<bar>real_of_int k\<bar> / b)"
+    unfolding rlap_mass_def c1 c2 by (rule alg)
+  then show ?thesis using less by simp
 next
   case equal
   have "exp (- (1/2) / b) = exp (- 1 / (2 * b))" using b by (simp add: field_simps)
@@ -172,8 +191,20 @@ next
     using k b by (simp add: exp_add[symmetric] field_simps)
   have e2: "exp (- (real_of_int k + 1/2) / b) = exp (- 1 / (2 * b)) * exp (- \<bar>real_of_int k\<bar> / b)"
     using k b by (simp add: exp_add[symmetric] field_simps)
-  show ?thesis
-    using greater k b by (simp add: rlap_mass_def laplace_CDF_def e1 e2 field_simps)
+  have "laplace_CDF b 0 (real_of_int k + 1/2) = 1 - exp (- (real_of_int k + 1/2) / b) / 2"
+    using k b by (simp add: laplace_CDF_def)
+  also have "\<dots> = 1 - exp (- 1 / (2 * b)) * exp (- \<bar>real_of_int k\<bar> / b) / 2"
+    by (simp only: e2)
+  finally have c1: "laplace_CDF b 0 (real_of_int k + 1/2) = 1 - exp (- 1 / (2 * b)) * exp (- \<bar>real_of_int k\<bar> / b) / 2" .
+  have "laplace_CDF b 0 (real_of_int k - 1/2) = 1 - exp (- (real_of_int k - 1/2) / b) / 2"
+    using k b by (simp add: laplace_CDF_def)
+  also have "\<dots> = 1 - exp (1 / (2 * b)) * exp (- \<bar>real_of_int k\<bar> / b) / 2"
+    by (simp only: e1)
+  finally have c2: "laplace_CDF b 0 (real_of_int k - 1/2) = 1 - exp (1 / (2 * b)) * exp (- \<bar>real_of_int k\<bar> / b) / 2" .
+  have alg: "\<And>A B E :: real. (1 - B * E / 2) - (1 - A * E / 2) = (A - B) / 2 * E" by (simp add: field_simps)
+  have "rlap_mass b k = (exp (1 / (2 * b)) - exp (- 1 / (2 * b))) / 2 * exp (- \<bar>real_of_int k\<bar> / b)"
+    unfolding rlap_mass_def c1 c2 by (rule alg)
+  then show ?thesis using greater by simp
 qed
 
 lemma rlap_mass_uminus: "0 < b \<Longrightarrow> rlap_mass b (- k) = rlap_mass b k"
@@ -190,10 +221,11 @@ lemma rlap_mass_a:
     and "exp (1 / b) = a * a"
 proof -
   have a0: "0 < a" by (simp add: a_def)
-  have "exp (- 1 / (2 * b)) * a = 1"
+  have "exp (- (1 / (2 * b))) * a = 1"
     unfolding a_def by (simp add: exp_add[symmetric])
-  then have m: "exp (- 1 / (2 * b)) = 1 / a"
-    using a0 by (simp add: field_simps)
+  then have m: "exp (- (1 / (2 * b))) = 1 / a"
+    by (intro eq_divide_imp) (use a0 in auto)
+  have m_raw: "exp (- 1 / (2 * b)) = 1 / a" by (simp only: divide_minus_left m)
   show "rlap_mass b 0 = 1 - 1 / a" using b by (simp add: rlap_mass_closed m)
   show "k \<noteq> 0 \<Longrightarrow> rlap_mass b k = (a - 1 / a) / 2 * exp (- \<bar>real_of_int k\<bar> / b)"
     using b by (simp add: rlap_mass_closed m a_def[symmetric])
@@ -204,7 +236,7 @@ proof -
   then have e: "exp (- \<bar>real_of_int (1::int)\<bar> / b) = 1 / (a * a)"
     using aa a0 by (simp add: field_simps)
   have "rlap_mass b 1 = (a - 1 / a) / 2 * exp (- \<bar>real_of_int (1::int)\<bar> / b)"
-    using b by (simp only: rlap_mass_closed one_neq_zero if_False m a_def[symmetric])
+    using b by (simp only: rlap_mass_closed one_neq_zero if_False m_raw a_def[symmetric])
   then show "rlap_mass b 1 = (a - 1 / a) / 2 / (a * a)"
     by (simp only: e) simp
 qed
@@ -258,7 +290,7 @@ proof -
   next
     case 3
     have "rlap_mass b (-1) = rlap_mass b 1" using rlap_mass_uminus[OF b, of 1] by simp
-    then show ?thesis using 3 rlap_mass_0_1[OF b] le_e[OF nn[of 1]] by simp
+    then show ?thesis using 3 rlap_mass_0_1[OF b] le_e[OF nn[of 1]] le_e[OF nn[of 0]] by (simp; linarith)
   next
     case 4
     have k': "1 \<le> - k - 1" using 4 by simp
@@ -270,7 +302,8 @@ proof -
       using rlap_mass_uminus[OF b, of k] by simp
     have "rlap_mass b k \<le> rlap_mass b (k + 1)"
       using eq e1 nn[of "- k"] s1 s2 by (simp add: mult_le_cancel_right1)
-    then show ?thesis using eq s1 s2 le_e[OF nn[of "k + 1"]] by linarith
+    moreover have "rlap_mass b (k + 1) = exp (1 / b) * rlap_mass b k" using eq s1 s2 by simp
+    ultimately show ?thesis using le_e[OF nn[of "k + 1"]] by linarith
   qed
   then show "rlap_mass b k \<le> exp (1 / b) * rlap_mass b (k + 1)"
     and "rlap_mass b (k + 1) \<le> exp (1 / b) * rlap_mass b k" by simp_all
@@ -316,7 +349,8 @@ proof (cases "0 \<le> d")
   then show ?thesis using rlap_mass_shift_nat(1)[OF b, of k n] by simp
 next
   case False
-  then obtain n where "d = - int n" by (metis le_cases neg_eq_iff_eq_neg nonneg_eq_int neg_0_le_iff_le)
+  define n where "n = nat (- d)"
+  then have "d = - int n" using False by simp
   then show ?thesis using rlap_mass_shift_nat(2)[OF b, of k n] by simp
 qed
 
@@ -336,13 +370,13 @@ proof -
     then show ?thesis by linarith
   qed
   have pre: "round -` {k. a < \<bar>real_of_int k\<bar>} = {c..} \<union> {..< - c}"
-  proof (intro set_eqI iffI)
-    fix x assume "x \<in> round -` {k. a < \<bar>real_of_int k\<bar>}"
+  proof (rule Set.set_eqI, rule iffI)
+    fix x :: real assume "x \<in> round -` {k. a < \<bar>real_of_int k\<bar>}"
     then have "\<lfloor>a\<rfloor> + 1 \<le> round x \<or> round x \<le> - \<lfloor>a\<rfloor> - 1" by (simp add: abs_iff)
     then show "x \<in> {c..} \<union> {..< - c}"
       unfolding round_def le_floor_iff floor_le_iff c_def by auto
   next
-    fix x assume "x \<in> {c..} \<union> {..< - c}"
+    fix x :: real assume "x \<in> {c..} \<union> {..< - c}"
     then have "\<lfloor>a\<rfloor> + 1 \<le> round x \<or> round x \<le> - \<lfloor>a\<rfloor> - 1"
       unfolding round_def le_floor_iff floor_le_iff c_def by auto
     then show "x \<in> round -` {k. a < \<bar>real_of_int k\<bar>}" by (simp add: abs_iff)
@@ -355,7 +389,7 @@ proof -
     then show ?thesis using L.prob_compl[of "{..<y}"] by (simp add: m1)
   qed
   have "prob (rlap b) {k. a < \<bar>real_of_int k\<bar>} = measure (lap_measure b) ({c..} \<union> {..< - c})"
-    by (simp add: prob_rlap_conv_lap[OF b] pre)
+    by (simp only: prob_rlap_conv_lap[OF b] pre)
   also have "\<dots> = measure (lap_measure b) {c..} + measure (lap_measure b) {..< - c}"
     using c by (intro L.finite_measure_Union) auto
   also have "\<dots> = exp (- c / b)"
@@ -366,7 +400,13 @@ qed
 corollary prob_rlap_tail_le:
   assumes "0 < b" "0 \<le> a"
   shows "prob (rlap b) {k. a < \<bar>real_of_int k\<bar>} \<le> exp (- (a - 1/2) / b)"
-  using assms by (simp add: prob_rlap_tail divide_right_mono)
+proof -
+  have "- (real_of_int \<lfloor>a\<rfloor> + 1/2) \<le> - (a - 1/2)"
+    using real_of_int_floor_gt_diff_one[of a] by linarith
+  then have "- (real_of_int \<lfloor>a\<rfloor> + 1/2) / b \<le> - (a - 1/2) / b"
+    by (rule divide_right_mono) (use assms(1) in simp)
+  then show ?thesis using assms by (simp add: prob_rlap_tail)
+qed
 
 section \<open>Pointwise likelihood ratios give pure DP\<close>
 
@@ -401,7 +441,10 @@ proof -
 qed
 
 lemma spmf_sequence_Cons_Nil: "spmf (sequence_spmf (p # ps)) [] = 0"
-  unfolding sequence_spmf_Cons spmf_map by simp
+proof -
+  have "(\<lambda>(x, xs). x # xs) -` {[]} = ({} :: ('a \<times> 'a list) set)" by auto
+  then show ?thesis unfolding sequence_spmf_Cons spmf_map by simp
+qed
 
 lemma spmf_sequence_Nil_Cons: "spmf (sequence_spmf []) (y # ys) = 0"
   by simp
@@ -411,7 +454,7 @@ lemma lossless_sequence_spmf [simp]:
   by (induction ps) simp_all
 
 lemma sequence_spmf_ratio:
-  assumes "length ps = length qs" "length es = length ps"
+  assumes "length ps = length qs" "length qs = length es"
     and "\<And>i y. i < length ps \<Longrightarrow> spmf (ps ! i) y \<le> exp (es ! i) * spmf (qs ! i) y"
   shows "spmf (sequence_spmf ps) ys \<le> exp (sum_list es) * spmf (sequence_spmf qs) ys"
   using assms
@@ -423,21 +466,25 @@ next
   show ?case
   proof (cases ys)
     case Nil
-    then show ?thesis by (simp add: spmf_sequence_Cons_Nil)
+    then show ?thesis by (simp only: spmf_sequence_Cons_Nil)
   next
     case (Cons y ys')
     have h: "spmf p y \<le> exp e * spmf q y" using Cons.prems[of 0] by simp
     have t: "spmf (sequence_spmf ps) ys' \<le> exp (sum_list es) * spmf (sequence_spmf qs) ys'"
-      by (rule Cons.IH) (use Cons.prems in \<open>auto dest: spec[where x = "Suc _"]\<close>)
+    proof (rule Cons.IH)
+      fix i z assume "i < length ps"
+      then show "spmf (ps ! i) z \<le> exp (es ! i) * spmf (qs ! i) z"
+        using Cons.prems[of "Suc i" z] by simp
+    qed
     have "spmf (sequence_spmf (p # ps)) ys = spmf p y * spmf (sequence_spmf ps) ys'"
-      by (simp add: Cons spmf_sequence_Cons_Cons)
+      by (simp only: Cons spmf_sequence_Cons_Cons)
     also have "\<dots> \<le> (exp e * spmf q y) * (exp (sum_list es) * spmf (sequence_spmf qs) ys')"
       by (intro mult_mono h t) simp_all
     also have "\<dots> = exp (sum_list (e # es)) * spmf (sequence_spmf (q # qs)) ys"
-      by (simp add: Cons spmf_sequence_Cons_Cons exp_add)
+      by (simp only: Cons spmf_sequence_Cons_Cons) (simp add: exp_add mult_ac)
     finally show ?thesis .
   qed
-qed (simp_all)
+qed
 
 lemma prob_sequence_spmf_exists_le:
   "prob (sequence_spmf ps) {ys. \<exists>y\<in>set ys. P y} \<le> (\<Sum>p\<leftarrow>ps. prob p {y. P y})"
@@ -450,7 +497,7 @@ next
   let ?E = "{ys. \<exists>y\<in>set ys. P y}"
   have pre: "(\<lambda>(x, xs). x # xs) -` ?E = ({y. P y} \<times> UNIV) \<union> (UNIV \<times> ?E)" by auto
   have "prob (sequence_spmf (p # ps)) ?E = prob (pair_spmf p (sequence_spmf ps)) (({y. P y} \<times> UNIV) \<union> (UNIV \<times> ?E))"
-    by (simp add: sequence_spmf_Cons measure_map_spmf pre)
+    by (simp only: sequence_spmf_Cons measure_map_spmf pre)
   also have "\<dots> \<le> prob (pair_spmf p (sequence_spmf ps)) ({y. P y} \<times> UNIV)
                   + prob (pair_spmf p (sequence_spmf ps)) (UNIV \<times> ?E)"
     by (rule measure_Un_le) simp_all
@@ -483,10 +530,10 @@ next
 qed
 
 lemma lossless_lap_mech [simp]: "lossless_spmf (lap_mech b v)"
-  by (simp add: lap_mech_def)
+  unfolding lap_mech_def by (rule lossless_sequence_spmf) auto
 
 lemma lossless_lap_noise [simp]: "lossless_spmf (lap_noise b n)"
-  by (simp add: lap_noise_def)
+  unfolding lap_noise_def by (rule lossless_sequence_spmf) auto
 
 lemma spmf_shift_rlap: "0 < b \<Longrightarrow> spmf (map_spmf ((+) c) (rlap b)) y = rlap_mass b (y - c)"
 proof -
