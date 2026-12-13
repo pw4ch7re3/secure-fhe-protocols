@@ -5,3 +5,4 @@ session FHE_Assumptions = Game_Based_Crypto +
   options [timeout = 600]
   theories
     Evk_Security
+    Evk_Security_SK
