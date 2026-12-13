@@ -10,6 +10,7 @@ session FHE_Base in Base = Game_Based_Crypto +
     Prob_Hybrid
     Discrete_Gaussian
     Smudging
+    Gaussian_Smudging
     FHE_Interface
     Protocol_Syntax
 
@@ -23,6 +24,7 @@ session FHE_Security in Games = FHE_Base +
     Hybrid_CPA
     LWE_Instance
     LWE_LP
+    LWE_Gauss
     Adversary_Class
     LP_Adversary_Class
 
