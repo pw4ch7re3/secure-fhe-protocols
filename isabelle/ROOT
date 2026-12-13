@@ -21,6 +21,7 @@ session FHE_Security in Games = FHE_Base +
     Noise_Flooding
     CPAD_Reduction
     Hybrid_CPA
+    LWE_Instance
 
 session FHE_DPHE in DPHE = FHE_Security +
   description "Hwang-Min-Seo-Song (ASIACRYPT 2025): DPHE definitions and theorems, concrete security."
@@ -37,6 +38,7 @@ session FHE_DPHE in DPHE = FHE_Security +
     Thm8_Counterexample
     UC_Composition
     CKKS_All_Adversaries
+    ZK_Knowledge_Soundness
 
 session FHE_KeyAttack in KeyAttack = FHE_Security +
   description "The trapdoor-key attack on the CKKS DPHE protocol in Z[X]/(X^N+1): recovery, SP-IND, no simulator, no witness relation helps."
