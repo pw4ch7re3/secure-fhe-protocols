@@ -2,10 +2,14 @@
     The repaired CKKS protocol with a concrete argument of knowledge in place of the
     ideal functionality F_ZKAoK: the receiver sends a statement and a proof, the
     sender checks the proof with a verifier V and answers only if it accepts.
-    Knowledge soundness is concrete: a straight-line extractor Ext, given the
-    receiver's first stage, produces a witness alongside the same view, and the
-    probability that V accepts without a valid extracted witness is at most kappa.
-    Sender privacy then holds with the extra slack kappa.
+    Knowledge soundness is concrete, in the form of witness-extended emulation:
+    an extractor Ext, given the receiver's whole first stage (so it may rewind it),
+    outputs the same view together with a witness, and the probability that V
+    accepts without a valid extracted witness is at most kappa.  Sender privacy then
+    holds with the extra slack kappa.  Because the simulator uses Ext on the
+    environment's first stage, it depends on the environment: the result is a
+    stand-alone sender-privacy statement, not the paper's UC-style Definition 11
+    (where the simulator is fixed before the environment).
 *)
 
 theory ZK_Knowledge_Soundness
@@ -57,19 +61,38 @@ lemma cdp_close_bad:
     and "cdp_close 0 (\<lambda>_. \<kappa>) (bind_spmf p g) (bind_spmf p f)"
 proof -
   show "cdp_close 0 (\<lambda>_. \<kappa>) (bind_spmf p f) (bind_spmf p g)"
-    unfolding cdp_close_def using accept_bind_bad[OF eq] k by (smt (verit) exp_zero mult_1)
-  have eq': "\<And>x. x \<in> set_spmf p \<Longrightarrow> \<not> bad x \<Longrightarrow> g x = f x" using eq by metis
+    unfolding cdp_close_def exp_zero mult_1
+  proof
+    fix D
+    show "accept (bind_spmf p f) D \<le> accept (bind_spmf p g) D + \<kappa>"
+    proof -
+      have "accept (bind_spmf p f) D \<le> accept (bind_spmf p g) D + prob p {x. bad x}"
+        by (rule accept_bind_bad) (fact eq)
+      then show ?thesis using k by linarith
+    qed
+  qed
+  have eq': "g x = f x" if "x \<in> set_spmf p" "\<not> bad x" for x using eq[OF that] by simp
   show "cdp_close 0 (\<lambda>_. \<kappa>) (bind_spmf p g) (bind_spmf p f)"
-    unfolding cdp_close_def using accept_bind_bad[OF eq'] k by (smt (verit) exp_zero mult_1)
+    unfolding cdp_close_def exp_zero mult_1
+  proof
+    fix D
+    show "accept (bind_spmf p g) D \<le> accept (bind_spmf p f) D + \<kappa>"
+    proof -
+      have "accept (bind_spmf p g) D \<le> accept (bind_spmf p f) D + prob p {x. bad x}"
+        by (rule accept_bind_bad) (fact eq')
+      then show ?thesis using k by linarith
+    qed
+  qed
 qed
 
 section \<open>Concrete knowledge soundness\<close>
 
 text \<open>
   \<open>Z1\<close> is the receiver's first stage: on the reference string it outputs a statement, a
-  proof and its state.  The extractor runs alongside it and must leave its view unchanged
-  (straight-line extraction); \<open>\<kappa>\<close> bounds the probability, over a uniform reference string,
-  that the verifier accepts while the extracted witness is missing or invalid.
+  proof and its state.  The extractor gets \<open>Z1\<close> itself (it may rewind it) and must
+  reproduce its output distribution exactly, adding a witness (witness-extended emulation);
+  \<open>\<kappa>\<close> bounds the probability, over a uniform reference string, that the verifier accepts
+  while the extracted witness is missing or invalid.
 \<close>
 
 definition valid_wit :: "('a \<Rightarrow> 'st \<Rightarrow> 'w \<Rightarrow> bool) \<Rightarrow> 'a \<Rightarrow> 'st \<Rightarrow> 'w option \<Rightarrow> bool" where
@@ -90,28 +113,28 @@ lemma knowledge_sound_trivial: "knowledge_sound R V Z1 (\<lambda>a. map_spmf (\<
 text \<open>The trivial extractor shows that the hypothesis below is a property of the proof
   system \<open>V\<close> only through the size of \<open>\<kappa>\<close>; with \<open>\<kappa> = 1\<close> it always holds.\<close>
 
-locale ckks_dphe_zk = ckks_dphe N \<tau> \<epsilon> q1 emb chi0 chi1 chi2 chi3 rel ek0_of sk_of eek_of x_of eval f err
+locale ckks_dphe_zk = ckks_dphe N \<tau> \<epsilon> q1 emb chi0 chi1 chi2 chi3 rel ek0_of sk_of eek_of x_of eval f err ok
   for N \<tau> \<epsilon> q1 emb chi0 chi1 chi2 chi3
     and rel :: "'r :: {comm_ring_1, finite} \<Rightarrow> 'st \<Rightarrow> 'w \<Rightarrow> bool"
     and ek0_of sk_of eek_of x_of
     and eval :: "'\<theta> \<Rightarrow> 'st \<Rightarrow> 'r \<times> 'r"
-    and f :: "'\<theta> \<Rightarrow> 'x \<Rightarrow> int list" and err +
+    and f :: "'\<theta> \<Rightarrow> 'x \<Rightarrow> int list" and err ok +
   fixes V :: "'r \<Rightarrow> 'st \<Rightarrow> 'pf \<Rightarrow> bool"
     and Ext :: "('r \<Rightarrow> ('st \<times> 'pf \<times> 'zs) spmf) \<Rightarrow> 'r \<Rightarrow> ('st \<times> 'pf \<times> 'zs \<times> 'w option) spmf"
     and \<kappa> :: "('r \<Rightarrow> ('st \<times> 'pf \<times> 'zs) spmf) \<Rightarrow> real"
-  assumes ks: "knowledge_sound rel V Z1 (Ext Z1) (\<kappa> Z1)"
+  assumes ks: "\<And>Z1. knowledge_sound rel V Z1 (Ext Z1) (\<kappa> Z1)"
 begin
 
 lemma ext_view: "map_spmf (\<lambda>(st, pf, zs, wo). (st, pf, zs)) (Ext Z1 a) = Z1 a"
-  using ks unfolding knowledge_sound_def by blast
+  using ks[of Z1] unfolding knowledge_sound_def by simp
 
 lemma \<kappa>_nonneg: "0 \<le> \<kappa> Z1"
-  using ks unfolding knowledge_sound_def by (meson measure_nonneg order_trans)
+  using ks[of Z1] unfolding knowledge_sound_def by (elim conjE) (rule order_trans[OF measure_nonneg])
 
 section \<open>The protocol with a verified proof\<close>
 
-type_synonym ('a, 'st, 'pf, 'zs, 'out) zenv =
-  "('a \<Rightarrow> ('st \<times> 'pf \<times> 'zs) spmf) \<times> ('zs \<Rightarrow> ('a \<times> 'a) option \<Rightarrow> 'out spmf)"
+type_synonym ('a, 'b, 'c, 'd, 'out) zenv =
+  "('a \<Rightarrow> ('b \<times> 'c \<times> 'd) spmf) \<times> ('d \<Rightarrow> ('a \<times> 'a) option \<Rightarrow> 'out spmf)"
 
 definition real_zk :: "'\<theta> \<Rightarrow> ('r, 'st, 'pf, 'zs, 'out) zenv \<Rightarrow> 'out spmf" where
   "real_zk \<theta> Z = do {
@@ -152,13 +175,13 @@ proof -
                              else snd Z zs None))"
     unfolding real_zk_def ext_view ..
   also have "\<dots> = bind_spmf (X Z) (g1 \<theta> Z)"
-    unfolding X_def g1_def by (simp add: bind_map_spmf bind_spmf_assoc o_def split_def)
+    unfolding X_def g1_def by (simp add: bind_map_spmf bind_spmf_assoc o_def split_def cong: if_cong)
   finally show ?thesis .
 qed
 
 lemma real_exec_X: "real_exec \<theta> (to_env Z) = bind_spmf (X Z) (g2 \<theta> Z)"
   unfolding real_exec_def to_env_def X_def g2_def
-  by (simp add: bind_map_spmf bind_spmf_assoc o_def split_def)
+  by (simp add: bind_map_spmf bind_spmf_assoc o_def split_def cong: if_cong)
 
 lemma g1_g2:
   assumes "\<not> (V a st pf \<and> \<not> valid_wit rel a st wo)"
@@ -179,11 +202,14 @@ theorem real_zk_hybrid:
     and "cdp_close 0 (\<lambda>_. \<kappa> (fst Z)) (real_exec \<theta> (to_env Z)) (real_zk \<theta> Z)"
 proof -
   let ?bad = "\<lambda>(a, st, pf, zs, wo). V a st pf \<and> \<not> valid_wit rel a st wo"
-  have eq: "\<And>x. x \<in> set_spmf (X Z) \<Longrightarrow> \<not> ?bad x \<Longrightarrow> g1 \<theta> Z x = g2 \<theta> Z x"
-    using g1_g2 by auto
+  have eq: "g1 \<theta> Z x = g2 \<theta> Z x" if "x \<in> set_spmf (X Z)" "\<not> ?bad x" for x
+  proof -
+    obtain a st pf zs wo where x: "x = (a, st, pf, zs, wo)" using prod_cases5 by blast
+    show ?thesis unfolding x by (rule g1_g2) (use that(2) in \<open>simp add: x\<close>)
+  qed
   have k: "prob (X Z) {x. ?bad x} \<le> \<kappa> (fst Z)"
     using ks[of "fst Z"] unfolding knowledge_sound_def X_def unif_def
-    by (simp add: case_prod_unfold Collect_case_prod_def)
+    by (simp add: case_prod_unfold)
   show "cdp_close 0 (\<lambda>_. \<kappa> (fst Z)) (real_zk \<theta> Z) (real_exec \<theta> (to_env Z))"
     unfolding real_zk_X real_exec_X by (rule cdp_close_bad(1)[OF eq k])
   show "cdp_close 0 (\<lambda>_. \<kappa> (fst Z)) (real_exec \<theta> (to_env Z)) (real_zk \<theta> Z)"
@@ -192,8 +218,10 @@ qed
 
 section \<open>Sender's privacy with a concrete argument of knowledge\<close>
 
-text \<open>The simulator is the extractor followed by the simulator of the hybrid world;
-  it is fixed before the environment (it uses \<open>Ext\<close>, not a function of \<open>Z\<close>).\<close>
+text \<open>The simulator is the extractor followed by the simulator of the hybrid world.
+  It runs \<open>Ext\<close> on the environment's first stage, so it depends on the environment:
+  this is stand-alone sender privacy (for each environment a simulator), weaker than the
+  UC-style Definition 11 of the paper.\<close>
 
 sublocale zm: dphe_model "\<lambda>_ _. True" "lap_M N \<tau> \<epsilon> f" "\<lambda>\<theta> (_ :: unit) Z. real_zk \<theta> Z"
   "\<lambda>(_ :: unit) Z. ideal_pre (to_env Z)" "\<lambda>(_ :: unit) Z. ideal_post (to_env Z)" .
@@ -218,7 +246,11 @@ proof (intro allI exI[where x = "()"] conjI)
   proof (rule cdp_close_mono)
     fix D
     have "hint_adv (red \<theta> (to_env Z) D) + \<kappa> (fst Z) \<le> exp \<epsilon> * (hint_adv (red \<theta> (to_env Z) D) + \<kappa> (fst Z))"
-      using e1 h0 k0 by (simp add: mult_le_cancel_right1 add_nonneg_nonneg)
+    proof -
+      have "1 * (hint_adv (red \<theta> (to_env Z) D) + \<kappa> (fst Z)) \<le> exp \<epsilon> * (hint_adv (red \<theta> (to_env Z) D) + \<kappa> (fst Z))"
+        using e1 h0[of "red \<theta> (to_env Z) D"] k0 by (intro mult_right_mono) simp_all
+      then show ?thesis by simp
+    qed
     then show "\<kappa> (fst Z) + exp 0 * hint_adv (red \<theta> (to_env Z) D)
                  \<le> exp \<epsilon> * (hint_adv (red \<theta> (to_env Z) D) + \<kappa> (fst Z))"
       by simp
