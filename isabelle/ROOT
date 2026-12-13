@@ -38,3 +38,4 @@ session FHE_DPHE in DPHE = FHE_Security +
     Thm8_Counterexample
     UC_Composition
     CKKS_All_Adversaries
+    ZK_Knowledge_Soundness

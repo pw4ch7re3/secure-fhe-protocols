@@ -113,8 +113,11 @@ proof -
     then have "(\<integral>\<^sup>+ x. D x \<partial>count_space UNIV) + ennreal (exp \<epsilon> * prob q S)
                \<le> ennreal \<delta> + ennreal (exp \<epsilon> * prob q S)"
       using split by (simp add: ind add.commute ennreal_mult)
+    then have "ennreal (exp \<epsilon> * prob q S) + (\<integral>\<^sup>+ x. D x \<partial>count_space UNIV)
+               \<le> ennreal (exp \<epsilon> * prob q S) + ennreal \<delta>"
+      by (simp add: add.commute)
     then show ?thesis
-      by (subst (asm) ennreal_add_right_cancel_le) simp_all
+      by (simp add: ennreal_add_left_cancel_le)
   qed
   have "(\<integral>\<^sup>+ x. g x \<partial>measure_spmf p) = (\<integral>\<^sup>+ x. ennreal (spmf p x) * g x \<partial>count_space UNIV)"
     by (rule nn_integral_measure_spmf)
@@ -210,7 +213,7 @@ definition accept :: "'a spmf \<Rightarrow> ('a \<Rightarrow> bool spmf) \<Right
   "accept p D = spmf (bind_spmf p D) True"
 
 lemma accept_conv_prob: "accept p D = prob (bind_spmf p D) {True}"
-  by (simp add: accept_def measure_spmf_single)
+  by (simp add: accept_def spmf_conv_measure_spmf)
 
 lemma accept_event: "accept p (\<lambda>x. return_spmf (x \<in> A)) = prob p A"
 proof -

@@ -164,14 +164,14 @@ section \<open>Usefulness and receiver's privacy (the other two parts of Definit
 
 text \<open>
   Usefulness: the honest receiver output \<open>out \<theta> x\<close> is \<open>\<eta>\<close>-close to \<open>f(\<theta>, x)\<close> except with
-  probability \<open>\<delta>\<close>, for a distance \<open>dist\<close> (the paper uses the sup norm).
+  probability \<open>\<delta>\<close>, for a distance \<open>dst\<close> (the paper uses the sup norm).
   Receiver's privacy: the honest sender's views for any two receiver inputs are
   indistinguishable, with slack \<open>advR\<close>.
 \<close>
 
 definition useful ::
   "('\<theta> \<Rightarrow> 'x \<Rightarrow> 'y spmf) \<Rightarrow> ('y \<Rightarrow> 'y \<Rightarrow> real) \<Rightarrow> ('\<theta> \<Rightarrow> 'x \<Rightarrow> 'y) \<Rightarrow> real \<Rightarrow> real \<Rightarrow> bool" where
-  "useful out dist f \<eta> \<delta> \<longleftrightarrow> (\<forall>\<theta> x. prob (out \<theta> x) {y. \<eta> < dist y (f \<theta> x)} \<le> \<delta>)"
+  "useful out dst f \<eta> \<delta> \<longleftrightarrow> (\<forall>\<theta> x. prob (out \<theta> x) {y. \<eta> < dst y (f \<theta> x)} \<le> \<delta>)"
 
 definition receiver_private ::
   "('x \<Rightarrow> '\<theta> \<Rightarrow> 'v spmf) \<Rightarrow> ('x \<Rightarrow> 'x \<Rightarrow> '\<theta> \<Rightarrow> ('v \<Rightarrow> bool spmf) \<Rightarrow> real) \<Rightarrow> bool" where
@@ -182,8 +182,8 @@ definition dphe ::
   "real \<Rightarrow> ('adv \<Rightarrow> 'env \<Rightarrow> '\<theta> \<Rightarrow> ('out \<Rightarrow> bool spmf) \<Rightarrow> real) \<Rightarrow>
    ('\<theta> \<Rightarrow> 'x \<Rightarrow> 'y spmf) \<Rightarrow> ('y \<Rightarrow> 'y \<Rightarrow> real) \<Rightarrow> ('\<theta> \<Rightarrow> 'x \<Rightarrow> 'y) \<Rightarrow> real \<Rightarrow> real \<Rightarrow>
    ('x \<Rightarrow> '\<theta> \<Rightarrow> 'v spmf) \<Rightarrow> ('x \<Rightarrow> 'x \<Rightarrow> '\<theta> \<Rightarrow> ('v \<Rightarrow> bool spmf) \<Rightarrow> real) \<Rightarrow> bool" where
-  "dphe \<epsilon> adv out dist f \<eta> \<delta> view advR \<longleftrightarrow>
-     useful out dist f \<eta> \<delta> \<and> receiver_private view advR \<and> sender_private \<epsilon> adv"
+  "dphe \<epsilon> adv out dst f \<eta> \<delta> view advR \<longleftrightarrow>
+     useful out dst f \<eta> \<delta> \<and> receiver_private view advR \<and> sender_private \<epsilon> adv"
 
 end
 
