@@ -42,14 +42,15 @@ mod q, which are a post-processing of them.
 | `Hint_Cond` | **`joint_decomp`**: the law of (C s + f, s) equals hint first, then s ~ D_{Qh, μ(h)} with Qh = I/σs² + CᵀC/σf² |
 | `Hint_Split` | Loewner-order bounds for inverses (via Cauchy–Schwarz). Q2 = (Qh⁻¹ − σ²I)⁻¹ exists, satisfies the convolution identity, and pI + Q2 ≤ 2pI; **`split_dominates`** |
 | `Negacyclic` | **`nc_opbound`**: the matrix of multiplication by c in Z[X]/(X^N+1) has operator norm ≤ ‖c‖₁ (each X^k is a signed permutation); **`thm1_l1`**: Theorem 1 with the paper's hypothesis ‖c_s‖₁ ≤ Bs, ‖c_e‖₁ ≤ Be |
-| `Hint_Ring` | **`thm1_ring`**: Theorem 1 for the Hint-RLWE game with hints in R_q, written exactly like the DPHE formalization's `hint_game` (adversary picks ring coefficients after seeing a, coefficients failing `ok` are replaced by 0). Takes χ_i = emb(D_{σ_i}), `emb` additive and mapping the negacyclic product to ring multiplication, and `ok` bounding the ‖·‖₁ of fixed integer lifts. **`game_eq`**: the ring game equals the integer game for an adversary that maps its hints into R_q, so there is no extra loss |
+| `Hint_Boundary` | **`continuous_on_eps1`** (Weierstrass M-test), **`thm1_closed`** and **`thm1_l1_closed`**: Theorem 1 under 2t² ≤ σ², so t = σ/√2 is allowed |
+| `Hint_Ring` | **`thm1_ring`**: Theorem 1 for the Hint-RLWE game with hints in R_q, written exactly like the DPHE formalization's `hint_game` (adversary picks ring coefficients after seeing a, coefficients failing `ok` are replaced by 0), under 2t² ≤ σ². Takes χ_i = emb(D_{σ_i}), `emb` additive and mapping the negacyclic product to ring multiplication, and `ok` bounding the ‖·‖₁ of fixed integer lifts. **`game_eq`**: the ring game equals the integer game for an adversary that maps its hints into R_q, so there is no extra loss |
 | `Hint_RLWE` | the RLWE and adaptive Hint-RLWE games, the reduction, `uniform_eq` (the uniform case is reproduced exactly) and **`thm1`** |
 
 ## Differences from the paper's statement
 
 * The paper allows σ = √2·η_ε(Z^N) and writes the loss as negl(λ). Here the loss is
-  concrete, and any t < σ/√2 can be used. The boundary case t = σ/√2 would need continuity
-  of eps1, which is not proved yet.
+  concrete. `thm1` needs t < σ/√2; `thm1_closed` (in `Hint_Boundary`) also allows the
+  boundary t = σ/√2, by continuity of eps1 and a limit from the left.
 * `thm1` takes the operator-norm bound ‖Cx‖ ≤ B‖x‖; `thm1_l1` (in `Negacyclic`) derives it from
   the paper's ‖c‖₁ ≤ B for negacyclic multiplication.
 * `thm1` and `thm1_l1` use integer hints. `thm1_ring` (in `Hint_Ring`) gives the same bound for

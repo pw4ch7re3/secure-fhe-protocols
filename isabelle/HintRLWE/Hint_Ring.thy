@@ -11,17 +11,18 @@
     product into ring multiplication), and ok bounds the l1 norms of fixed integer lifts
     of the coefficients.  The ring game is then exactly the integer-hint game of
     Hint_RLWE for an adversary that maps its integer hints into R_q, so Theorem 1
-    (Negacyclic.thm1_l1) applies without loss.
+    (Hint_Boundary.thm1_l1_closed) applies without loss, including t = sigma / sqrt 2.
 *)
 
 theory Hint_Ring
-  imports Negacyclic
+  imports Hint_Boundary
 begin
 
-locale ring_hint = hint_rlwe_params emb sig ss sf se sg Bs Be t
+locale ring_hint = hint_rlwe emb sig ss sf se sg
   for emb :: "('n::finite \<Rightarrow> int) \<Rightarrow> 'r::{comm_ring_1, finite}"
-    and sig ss sf se sg Bs Be t :: real +
-  fixes lift :: "'r \<Rightarrow> nat \<Rightarrow> int"
+    and sig ss sf se sg :: real +
+  fixes Bs Be :: real
+    and lift :: "'r \<Rightarrow> nat \<Rightarrow> int"
     and ok :: "'r \<Rightarrow> 'r \<Rightarrow> bool"
   assumes emb_nc: "\<And>c s. emb (hmul (nc c) s) = emb (\<lambda>i. c (ix i)) * emb s"
     and lift_emb: "\<And>x. emb (\<lambda>i. lift x (ix i)) = x"
@@ -103,11 +104,18 @@ theorem game_eq: "rhint_game rl A = hint_game rl (zadv A)"
   unfolding rhint_game_def hint_game_def zadv_def
   by (simp add: bind_map_spmf o_def split_def inner_eq[unfolded split_def])
 
+text \<open>Theorem 1 for the ring game, with the closed condition 2 t^2 <= sigma^2.\<close>
+
 theorem thm1_ring:
-  "rhint_adv A \<le> rlwe_adv (red (zadv A)) + (1 - ((1 - eps1 t) / (1 + eps1 t)) ^ (2 * CARD('n)))"
+  fixes t :: real
+  assumes B0: "0 \<le> Bs" "0 \<le> Be"
+    and cond_s: "1 / ss\<^sup>2 + Bs\<^sup>2 / sf\<^sup>2 \<le> 1 / (2 * sig\<^sup>2)"
+    and cond_e: "1 / se\<^sup>2 + Be\<^sup>2 / sg\<^sup>2 \<le> 1 / (2 * sig\<^sup>2)"
+    and t: "0 < t" "2 * t\<^sup>2 \<le> sig\<^sup>2" and e: "eps1 t \<le> 1"
+  shows "rhint_adv A \<le> rlwe_adv (red (zadv A)) + (1 - ((1 - eps1 t) / (1 + eps1 t)) ^ (2 * CARD('n)))"
 proof -
   have "hint_adv (zadv A) \<le> rlwe_adv (red (zadv A)) + (1 - ((1 - eps1 t) / (1 + eps1 t)) ^ (2 * CARD('n)))"
-  proof (rule thm1_l1)
+  proof (rule thm1_l1_closed[OF B0 cond_s cond_e t e])
     fix a cs ce st assume "(cs, ce, st) \<in> set_spmf (fst (zadv A) a)"
     then obtain c where c: "cs = nc (lift (fst (clamp c)))" "ce = nc (lift (snd (clamp c)))"
       by (auto simp: zadv_def)
