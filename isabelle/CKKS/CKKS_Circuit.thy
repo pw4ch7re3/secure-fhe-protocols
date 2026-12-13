@@ -5,6 +5,8 @@
     result with noise at most Estim(C), computed recursively from the input bounds, the key
     error bounds, the gadget parameters and the secret's 1-norm.  Decryption then returns the
     ideal result up to Estim(C) whenever no wrap-around occurs at the output level.
+    Rescaling rounds the ideal plaintext (so integral inputs give integral outputs, as the
+    DPHE mechanism needs); Estim charges the extra 1/2 at each rescaling.
 *)
 
 theory CKKS_Circuit
@@ -70,7 +72,9 @@ fun wf :: "nat \<Rightarrow> circ \<Rightarrow> bool" where
 | "wf k (CAut t a) \<longleftrightarrow> t \<in> T \<and> wf k a"
 | "wf k (CRes a) \<longleftrightarrow> wf k a \<and> 0 < lvl a"
 
-text \<open>Ideal semantics on plaintexts.\<close>
+text \<open>Ideal semantics on plaintexts.  Rescaling rounds the plaintext, so integral inputs give
+  integral results (\<open>ints_ev\<close>); the DPHE mechanism adds integer noise to this integral value.
+  The rounding residue (at most 1/2) is charged to the noise.\<close>
 
 fun ev :: "real poly list \<Rightarrow> circ \<Rightarrow> real poly" where
   "ev ms (CIn i) = ms ! i"
@@ -78,7 +82,7 @@ fun ev :: "real poly list \<Rightarrow> circ \<Rightarrow> real poly" where
 | "ev ms (CPMul p a) = rd (p * ev ms a)"
 | "ev ms (CMul a b) = rd (ev ms a * ev ms b)"
 | "ev ms (CAut t a) = aut t (ev ms a)"
-| "ev ms (CRes a) = smult (1 / qs (lvl a)) (ev ms a)"
+| "ev ms (CRes a) = pround (smult (1 / qs (lvl a)) (ev ms a))"
 
 text \<open>Homomorphic evaluation.\<close>
 
@@ -107,10 +111,31 @@ fun estim :: "real \<Rightarrow> real \<Rightarrow> circ \<Rightarrow> real \<ti
 | "estim Bm Be (CAut t a) =
      (let (m1, e1) = estim Bm Be a in (m1, e1 + ks_err (lvl a) (Baut t)))"
 | "estim Bm Be (CRes a) =
-     (let (m1, e1) = estim Bm Be a in (m1 / qs (lvl a), e1 / qs (lvl a) + (1 + h) / 2))"
+     (let (m1, e1) = estim Bm Be a in (m1 / qs (lvl a) + 1 / 2, e1 / qs (lvl a) + (1 + h) / 2 + 1 / 2))"
 
 lemma lvl_le_top: "lvl c \<le> top"
   by (induction c) auto
+
+lemma ints_ev: "(\<And>i. i < k \<Longrightarrow> ints (ms ! i)) \<Longrightarrow> wf k c \<Longrightarrow> ints (ev ms c)"
+  by (induction c) (auto simp: reduced_def intro!: ints_rd ints_aut)
+
+lemma noisy_round_msg:
+  assumes n: "noisy Q s' ct m E" and d: "degree m < N"
+  shows "noisy Q s' ct (pround m) (E + 1 / 2)"
+proof -
+  obtain e where e: "degree e < N" "ninf e \<le> E" "pcong Q (phase s' ct) (m + e)"
+    using n by (auto simp: noisy_def)
+  let ?e = "e + (m - pround m)"
+  have "degree ?e < N" by (intro degree_lt_add e(1) residue_degree d)
+  moreover have "ninf ?e \<le> E + 1 / 2"
+    using ninf_add[of e "m - pround m"] residue_ninf[of m] e(2) by linarith
+  moreover have "pcong Q (phase s' ct) (pround m + ?e)"
+  proof -
+    have "m + e = pround m + ?e" by simp
+    then show ?thesis using e(3) by metis
+  qed
+  ultimately show ?thesis unfolding noisy_def by blast
+qed
 
 lemma ninf_rd_mult_comm:
   assumes "degree a < N" "degree b < N"
@@ -214,10 +239,21 @@ next
   have nr: "noisy (Qs l) s (ct_rescale (qs (Suc l)) (eval cts a)) (smult (1 / qs (Suc l)) (ev ms a))
               (snd (estim Bm Be a) / qs (Suc l) + (1 + h) / 2)"
     by (rule noisy_rescale[OF q_pos s_ok IH(1) n])
+  have dm: "degree (smult (1 / qs (Suc l)) (ev ms a)) < N" by (rule degree_lt_smult[OF IH(3)])
+  have nr': "noisy (Qs l) s (ct_rescale (qs (Suc l)) (eval cts a)) (pround (smult (1 / qs (Suc l)) (ev ms a)))
+              (snd (estim Bm Be a) / qs (Suc l) + (1 + h) / 2 + 1 / 2)"
+    by (rule noisy_round_msg[OF nr dm])
   have m: "ninf (smult (1 / qs (Suc l)) (ev ms a)) \<le> fst (estim Bm Be a) / qs (Suc l)"
     using IH(4) q_pos[of "Suc l"] by (simp add: ninf_smult divide_right_mono)
+  have m': "ninf (pround (smult (1 / qs (Suc l)) (ev ms a))) \<le> fst (estim Bm Be a) / qs (Suc l) + 1 / 2"
+  proof -
+    let ?x = "smult (1 / qs (Suc l)) (ev ms a)"
+    have "pround ?x = ?x - (?x - pround ?x)" by simp
+    then have "ninf (pround ?x) \<le> ninf ?x + ninf (?x - pround ?x)" by (metis ninf_diff)
+    then show ?thesis using m residue_ninf[of ?x] by linarith
+  qed
   show ?case
-    using ct_ok_rescale[OF IH(1)] nr m degree_lt_smult[OF IH(3)]
+    using ct_ok_rescale[OF IH(1)] nr' m' degree_pround[OF dm]
     by (simp add: split_def Let_def l)
 qed
 
