@@ -71,3 +71,14 @@ session FHE_PIOP in "PIOP/Prob" = "HOL-Probability" +
     PIOP_Compile
     PIOP_Complete
     PIOP_HVZK_Compose
+
+session FHE_CKKS_Sec in CKKS_Sec = FHE_Security +
+  description "A CKKS-style public-key scheme over Z_q[X]/(X^N+1): IND-CPA from ring-LWE and IND-CPA-D with Gaussian flooding."
+  options [timeout = 1200]
+  sessions
+    "HOL-Computational_Algebra"
+    FHE_CKKS
+  theories
+    CKKS_PKE
+    CKKS_Scheme
+    CKKS_CPA
