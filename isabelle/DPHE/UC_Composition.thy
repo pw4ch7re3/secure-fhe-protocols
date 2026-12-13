@@ -22,6 +22,34 @@ proof -
   then show ?thesis by linarith
 qed
 
+lemma slack_le1:
+  fixes x y a e :: real
+  assumes "0 \<le> x" "0 \<le> y"
+  shows "x + exp 0 * a + exp (0 + e) * y \<le> a + (1 + exp e) * (x + y)"
+proof -
+  have "0 \<le> exp e * x" using assms(1) by simp
+  then show ?thesis using assms by (simp only: exp_zero add_0_left mult_1 distrib_left distrib_right; linarith?)
+qed
+
+lemma slack_le2:
+  fixes x y a e :: real
+  assumes "0 \<le> x" "0 \<le> y"
+  shows "y + exp 0 * a + exp (0 + e) * x \<le> a + (1 + exp e) * (x + y)"
+proof -
+  have "0 \<le> exp e * y" using assms(2) by simp
+  then show ?thesis using assms by (simp only: exp_zero add_0_left mult_1 distrib_left distrib_right; linarith?)
+qed
+
+lemma slack_le3:
+  fixes u a e :: real
+  assumes "0 \<le> u"
+  shows "u + exp 0 * a \<le> a + (1 + exp e) * u" and "a + exp e * u \<le> a + (1 + exp e) * u"
+proof -
+  have "0 \<le> exp e * u" using assms by simp
+  then show "u + exp 0 * a \<le> a + (1 + exp e) * u" using assms by (simp add: distrib_right)
+  show "a + exp e * u \<le> a + (1 + exp e) * u" using assms by (simp add: distrib_right)
+qed
+
 context dphe_model
 begin
 
@@ -50,20 +78,19 @@ proof (intro allI)
   proof (intro exI[where x = "comp_sim Sstar A"] allI conjI)
   fix Z \<theta>
   have n1: "0 \<le> a1 A Z \<theta> D" and n2: "0 \<le> a2 A Z \<theta> D" for D
-    using cdp_close_0_slack_nonneg[OF absorb_real(1,2)] cdp_close_0_slack_nonneg[OF absorb_ideal(1,2)]
-    by blast+
+    by (rule cdp_close_0_slack_nonneg[OF absorb_real(1,2)], rule cdp_close_0_slack_nonneg[OF absorb_ideal(1,2)])
   have "cdp_close (0 + \<epsilon> + 0) (\<lambda>D. (a1 A Z \<theta> D + exp 0 * adv (comp_env A Z) \<theta> D) + exp (0 + \<epsilon>) * a2 A Z \<theta> D)
           (real_exec \<theta> A Z) (ideal_exec \<theta> (comp_sim Sstar A) Z)"
     by (rule cdp_close_trans[OF cdp_close_trans[OF absorb_real(1) dummy(1)] absorb_ideal(2)])
   then show "cdp_close \<epsilon> (\<lambda>D. adv (comp_env A Z) \<theta> D + (1 + exp \<epsilon>) * (a1 A Z \<theta> D + a2 A Z \<theta> D))
                (real_exec \<theta> A Z) (ideal_exec \<theta> (comp_sim Sstar A) Z)"
-    by (rule cdp_close_mono) (use n1 n2 in \<open>simp_all add: algebra_simps\<close>)
+    by (rule cdp_close_mono) (simp, rule slack_le1[OF n1 n2])
   have "cdp_close (0 + \<epsilon> + 0) (\<lambda>D. (a2 A Z \<theta> D + exp 0 * adv (comp_env A Z) \<theta> D) + exp (0 + \<epsilon>) * a1 A Z \<theta> D)
           (ideal_exec \<theta> (comp_sim Sstar A) Z) (real_exec \<theta> A Z)"
     by (rule cdp_close_trans[OF cdp_close_trans[OF absorb_ideal(1) dummy(2)] absorb_real(2)])
   then show "cdp_close \<epsilon> (\<lambda>D. adv (comp_env A Z) \<theta> D + (1 + exp \<epsilon>) * (a1 A Z \<theta> D + a2 A Z \<theta> D))
                (ideal_exec \<theta> (comp_sim Sstar A) Z) (real_exec \<theta> A Z)"
-    by (rule cdp_close_mono) (use n1 n2 in \<open>simp_all add: algebra_simps\<close>)
+    by (rule cdp_close_mono) (simp, rule slack_le2[OF n1 n2])
   qed
 qed
 
@@ -83,7 +110,13 @@ proof (intro allI)
   show "\<exists>S. \<forall>Z \<theta>.
      cdp_close \<epsilon> (\<lambda>D. adv (comp_env A Z) \<theta> D) (real_exec \<theta> A Z) (ideal_exec \<theta> S Z) \<and>
      cdp_close \<epsilon> (\<lambda>D. adv (comp_env A Z) \<theta> D) (ideal_exec \<theta> S Z) (real_exec \<theta> A Z)"
-    by (intro exI[where x = "comp_sim Sstar A"] allI) (simp add: assms)
+  proof (intro exI[where x = "comp_sim Sstar A"] allI conjI)
+    fix Z \<theta>
+    show "cdp_close \<epsilon> (\<lambda>D. adv (comp_env A Z) \<theta> D) (real_exec \<theta> A Z) (ideal_exec \<theta> (comp_sim Sstar A) Z)"
+      unfolding assms(1)[of \<theta> A Z] assms(2)[of \<theta> A Z] by (rule assms(3))
+    show "cdp_close \<epsilon> (\<lambda>D. adv (comp_env A Z) \<theta> D) (ideal_exec \<theta> (comp_sim Sstar A) Z) (real_exec \<theta> A Z)"
+      unfolding assms(1)[of \<theta> A Z] assms(2)[of \<theta> A Z] by (rule assms(4))
+  qed
 qed
 
 end
@@ -107,9 +140,11 @@ theorem subprotocol_composition:
   unfolding dphe_model.sender_private_def
 proof (intro allI)
   fix A
-  obtain S where S: "\<And>Z \<theta>. cdp_close \<epsilon> (adv2 (emul A) Z \<theta>) (real2 \<theta> (emul A) Z) (dphe_model.ideal_exec M ideal_pre ideal_post \<theta> S Z)"
-                    "\<And>Z \<theta>. cdp_close \<epsilon> (adv2 (emul A) Z \<theta>) (dphe_model.ideal_exec M ideal_pre ideal_post \<theta> S Z) (real2 \<theta> (emul A) Z)"
-    using hyb unfolding dphe_model.sender_private_def by blast
+  let ?I = "\<lambda>S Z \<theta>. dphe_model.ideal_exec M ideal_pre ideal_post \<theta> S Z"
+  from hyb[unfolded dphe_model.sender_private_def, THEN spec[where x = "emul A"]]
+  obtain S where S0: "\<forall>Z \<theta>. cdp_close \<epsilon> (adv2 (emul A) Z \<theta>) (real2 \<theta> (emul A) Z) (?I S Z \<theta>) \<and>
+                            cdp_close \<epsilon> (adv2 (emul A) Z \<theta>) (?I S Z \<theta>) (real2 \<theta> (emul A) Z)" ..
+  note S = S0[rule_format, THEN conjunct1] S0[rule_format, THEN conjunct2]
   show "\<exists>S. \<forall>Z \<theta>.
           cdp_close \<epsilon> (\<lambda>D. adv2 (emul A) Z \<theta> D + (1 + exp \<epsilon>) * u A Z \<theta> D) (real1 \<theta> A Z) (dphe_model.ideal_exec M ideal_pre ideal_post \<theta> S Z) \<and>
           cdp_close \<epsilon> (\<lambda>D. adv2 (emul A) Z \<theta> D + (1 + exp \<epsilon>) * u A Z \<theta> D) (dphe_model.ideal_exec M ideal_pre ideal_post \<theta> S Z) (real1 \<theta> A Z)"
@@ -119,11 +154,11 @@ proof (intro allI)
     have "cdp_close (0 + \<epsilon>) (\<lambda>D. u A Z \<theta> D + exp 0 * adv2 (emul A) Z \<theta> D) (real1 \<theta> A Z) (dphe_model.ideal_exec M ideal_pre ideal_post \<theta> S Z)"
       by (rule cdp_close_trans[OF uc(1) S(1)])
     then show "cdp_close \<epsilon> (\<lambda>D. adv2 (emul A) Z \<theta> D + (1 + exp \<epsilon>) * u A Z \<theta> D) (real1 \<theta> A Z) (dphe_model.ideal_exec M ideal_pre ideal_post \<theta> S Z)"
-      by (rule cdp_close_mono) (use n in \<open>simp_all add: algebra_simps\<close>)
+      by (rule cdp_close_mono) (simp, rule slack_le3(1)[OF n])
     have "cdp_close (\<epsilon> + 0) (\<lambda>D. adv2 (emul A) Z \<theta> D + exp \<epsilon> * u A Z \<theta> D) (dphe_model.ideal_exec M ideal_pre ideal_post \<theta> S Z) (real1 \<theta> A Z)"
       by (rule cdp_close_trans[OF S(2) uc(2)])
     then show "cdp_close \<epsilon> (\<lambda>D. adv2 (emul A) Z \<theta> D + (1 + exp \<epsilon>) * u A Z \<theta> D) (dphe_model.ideal_exec M ideal_pre ideal_post \<theta> S Z) (real1 \<theta> A Z)"
-      by (rule cdp_close_mono) (use n in \<open>simp_all add: algebra_simps\<close>)
+      by (rule cdp_close_mono) (simp, rule slack_le3(2)[OF n])
   qed
 qed
 
