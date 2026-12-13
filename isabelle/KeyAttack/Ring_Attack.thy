@@ -11,7 +11,7 @@
 *)
 
 theory Ring_Attack
-  imports Negacyclic Trapdoor_Algebra Leak_Attack FHE_DPHE.Thm8_Counterexample
+  imports Negacyclic Trapdoor_Algebra Leak_Attack Attack_Prob
 begin
 
 section \<open>General probability facts\<close>
