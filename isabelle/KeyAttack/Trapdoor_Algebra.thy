@@ -61,12 +61,15 @@ theorem trapdoor_recovers:
     and sm: "small (g * r0 + f * r3)"
   shows "cong0 (finv * dec (f * b1)) c1"
 proof -
-  obtain k1 m1 where td': "f * ek1 = g + q0 * q1 * k1 + P * m1"
-    using td unfolding congQ_def by (metis add.assoc diff_eq_eq add.commute)
-  obtain k3 m3 where b1': "b1 = ek1 * r0 + r3 + q1 * c1 + q0 * q1 * k3 + P * m3"
-    using b1 unfolding congQ_def by (metis add.assoc diff_eq_eq add.commute)
-  obtain t2 u2 where inv': "f * finv = 1 + q0 * t2 + P * u2"
-    using inv unfolding cong0_def by (metis add.assoc diff_eq_eq add.commute)
+  obtain k1 m1 where "f * ek1 - g = q0 * q1 * k1 + P * m1"
+    using td unfolding congQ_def by blast
+  then have td': "f * ek1 = g + q0 * q1 * k1 + P * m1" by (simp add: algebra_simps)
+  obtain k3 m3 where "b1 - (ek1 * r0 + r3 + q1 * c1) = q0 * q1 * k3 + P * m3"
+    using b1 unfolding congQ_def by blast
+  then have b1': "b1 = ek1 * r0 + r3 + q1 * c1 + q0 * q1 * k3 + P * m3" by (simp add: algebra_simps)
+  obtain t2 u2 where "f * finv - 1 = q0 * t2 + P * u2"
+    using inv unfolding cong0_def by blast
+  then have inv': "f * finv = 1 + q0 * t2 + P * u2" by (simp add: algebra_simps)
   have "f * b1 = (f * ek1) * r0 + f * r3 + q1 * (f * c1) + q0 * q1 * (f * k3) + P * (f * m3)"
     unfolding b1' by (simp add: algebra_simps)
   also have "\<dots> = (g * r0 + f * r3) + q1 * (f * c1) + q0 * q1 * (k1 * r0 + f * k3) + P * (m1 * r0 + f * m3)"
@@ -96,7 +99,7 @@ text \<open>Any \<open>ek\<^sub>1\<close> passes the encryption-key clause \<ope
   \<open>R\<^sub>C\<^sub>K\<^sub>K\<^sub>S\<close>: the receiver sets \<open>ek\<^sub>0 = e\<^bsub>ek\<^esub> - s ek\<^sub>1\<close>.  The norm bounds of the relation
   concern only \<open>s\<close> and \<open>e\<^bsub>ek\<^esub>\<close>.\<close>
 
-lemma any_ek1_passes: "(e_ek - s * ek1) + s * ek1 = e_ek"
+lemma any_ek1_passes: "(e_ek - s * ek1) + s * ek1 = (e_ek :: 'r)"
   by simp
 
 end

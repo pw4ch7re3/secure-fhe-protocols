@@ -141,8 +141,14 @@ definition red :: "int poly \<Rightarrow> int poly" where
 lemma low_red [simp]: "low (red c)" and red_decomp: "\<exists>u. c = red c + P * u"
   using someI_ex[OF decomp_exists[of c]] unfolding red_def by auto
 
-lemma red_eqI: "low r \<Longrightarrow> c = r + P * u \<Longrightarrow> red c = r"
-  using decomp_unique[OF low_red, of r c] red_decomp[of c] by metis
+lemma red_eqI:
+  assumes "low r" "c = r + P * u"
+  shows "red c = r"
+proof -
+  obtain u' where "c = red c + P * u'" using red_decomp by blast
+  with assms(2) have "red c + P * u' = r + P * u" by simp
+  then show ?thesis by (rule decomp_unique[OF low_red assms(1)])
+qed
 
 lemma red_low: "low r \<Longrightarrow> red r = r"
   by (rule red_eqI[where u = 0]) simp_all
@@ -152,18 +158,20 @@ lemma red_0 [simp]: "red 0 = 0"
 
 lemma red_add: "red (a + b) = red a + red b"
 proof -
-  obtain ua ub where "a = red a + P * ua" "b = red b + P * ub"
+  obtain ua ub where ea: "a = red a + P * ua" and eb: "b = red b + P * ub"
     using red_decomp by blast
-  then have "a + b = (red a + red b) + P * (ua + ub)" by (simp add: algebra_simps)
-  then show ?thesis by (intro red_eqI low_add) simp_all
+  have "a + b = (red a + P * ua) + (red b + P * ub)"
+    using ea eb by presburger
+  also have "\<dots> = (red a + red b) + P * (ua + ub)" by (simp add: algebra_simps)
+  finally show ?thesis by (rule red_eqI[OF low_add[OF low_red low_red]])
 qed
 
 lemma red_smult: "red (smult z a) = smult z (red a)"
 proof -
-  obtain ua where "a = red a + P * ua" using red_decomp by blast
-  then have "smult z a = smult z (red a) + P * smult z ua"
-    by (metis smult_add_right mult_smult_right)
-  then show ?thesis by (intro red_eqI low_smult) simp_all
+  obtain ua where ea: "a = red a + P * ua" using red_decomp by blast
+  have "smult z a = smult z (red a + P * ua)" using ea by presburger
+  also have "\<dots> = smult z (red a) + P * smult z ua" by (simp add: smult_add_right)
+  finally show ?thesis by (rule red_eqI[OF low_smult[OF low_red]])
 qed
 
 lemma red_P_mult [simp]: "red (P * m) = 0"
@@ -171,23 +179,25 @@ lemma red_P_mult [simp]: "red (P * m) = 0"
 
 lemma red_mult_right: "red (a * b) = red (a * red b)"
 proof -
-  obtain ub where "b = red b + P * ub" using red_decomp by blast
-  then have "a * b = a * red b + P * (a * ub)" by (metis distrib_left mult.left_commute)
-  then show ?thesis by (simp add: red_add)
+  obtain ub where eb: "b = red b + P * ub" using red_decomp by blast
+  have "a * b = a * (red b + P * ub)" using eb by presburger
+  also have "\<dots> = a * red b + P * (a * ub)" by (simp add: algebra_simps)
+  finally show ?thesis by (simp only: red_add red_P_mult add_0_right)
 qed
 
 lemma red_shift_cong: "red (pCons 0 w) = red (pCons 0 (red w))"
 proof -
-  obtain u where "w = red w + P * u" using red_decomp by blast
-  then have "pCons 0 w = pCons 0 (red w) + P * pCons 0 u"
-    by (metis add_pCons add.right_neutral mult_pCons_right smult_0_left add.left_neutral)
-  then show ?thesis by (simp add: red_add)
+  obtain u where ew: "w = red w + P * u" using red_decomp by blast
+  have "pCons 0 w = pCons 0 (red w + P * u)" using ew by presburger
+  also have "\<dots> = pCons 0 (red w) + P * pCons 0 u" by simp
+  finally show ?thesis by (simp only: red_add red_P_mult add_0_right)
 qed
 
 lemma red_shift:
   assumes "low v"
   shows "red (pCons 0 v) = pCons (- coeff v (N - 1)) (v - monom (coeff v (N - 1)) (N - 1))"
-  using shift_step[OF assms, of 0] by (intro red_eqI) simp_all
+  using shift_step[OF assms, of 0]
+  by (intro red_eqI[where u = "[:coeff v (N - 1):]"]) simp_all
 
 section \<open>Coefficient bounds\<close>
 
@@ -209,11 +219,23 @@ lemma l1_1 [simp]: "l1 1 = 1"
 lemma l1_nonneg: "0 \<le> l1 g"
   unfolding l1_def by (rule sum_list_nonneg) auto
 
-lemma bnd_nonneg: "bnd B p \<Longrightarrow> 0 \<le> B"
-  unfolding bnd_def by (metis abs_ge_zero order_trans)
+lemma bnd_nonneg:
+  assumes "bnd B p"
+  shows "0 \<le> B"
+proof -
+  have "\<bar>coeff p 0\<bar> \<le> B" using assms by (simp add: bnd_def)
+  then show ?thesis by linarith
+qed
 
-lemma bnd_add: "bnd A p \<Longrightarrow> bnd B q \<Longrightarrow> bnd (A + B) (p + q)"
-  unfolding bnd_def by (metis coeff_add abs_triangle_ineq add_mono order_trans)
+lemma bnd_add:
+  assumes "bnd A p" "bnd B q"
+  shows "bnd (A + B) (p + q)"
+  unfolding bnd_def
+proof
+  fix i
+  have "\<bar>coeff p i\<bar> \<le> A" "\<bar>coeff q i\<bar> \<le> B" using assms by (simp_all add: bnd_def)
+  then show "\<bar>coeff (p + q) i\<bar> \<le> A + B" by simp
+qed
 
 lemma bnd_smult: "bnd B p \<Longrightarrow> bnd (\<bar>a\<bar> * B) (smult a p)"
   unfolding bnd_def by (simp add: abs_mult mult_left_mono)
@@ -265,8 +287,8 @@ proof -
   moreover have "red ([:q:] * t + P * u) = smult q (red t)"
     by (simp add: red_add red_smult)
   ultimately have "[:a - b:] = smult q (red t)" using assms by simp
-  then have "a - b = q * coeff (red t) 0"
-    by (metis coeff_smult coeff_pCons_0)
+  then have "coeff [:a - b:] 0 = coeff (smult q (red t)) 0" by (simp only:)
+  then have "a - b = q * coeff (red t) 0" by simp
   then show ?thesis by simp
 qed
 
