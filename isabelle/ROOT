@@ -28,3 +28,4 @@ session FHE_Security in Games = FHE_Base +
     LWE_Gauss
     Flooding_BC
     LWE_Gauss_BC
+    GSW_Core
