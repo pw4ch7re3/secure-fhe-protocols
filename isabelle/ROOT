@@ -35,3 +35,4 @@ session FHE_HintRLWE in HintRLWE = FHE_Base +
     Gauss_Poisson
     Gauss_Fourier
     Poisson_Gauss_Bound
+    Lattice_Sums
