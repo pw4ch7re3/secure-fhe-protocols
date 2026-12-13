@@ -22,6 +22,7 @@ every key with a known trapdoor.
 | `Negacyclic.thy` | Z[X]/(X^N + 1) as integer polynomials with the canonical reduction `red` (existence and uniqueness of the representative below degree N). Product bound `red_mult_bnd`: the coefficients of `g*r` are at most `l1 g` times the sup norm of `r` |
 | `Ring_Attack.thy` | The protocol's second ciphertext component in the ring with discrete Gaussian `r0`, `r3`. `attack_hit`, `attack_miss`: recovery fails with probability at most `2 N Pr[|DG| > B]` when `2 (l1 f + l1 g) B < q1`. Then `attack_spind`, `attack_no_simulator`, `attack_not_dp_prediction`. Special keys (V2): `zero_key_hit`, `zero_key_not_dp_prediction` (ek1 = 0, condition `2 B < q1`), `short_key_hit`, `short_key_not_dp_prediction` (short ek1 = u, condition `2 (l1 u + 1) B < q1`) |
 | `No_Relation_Fix.thy` | V6: for any relation and any honest witness computation that uses only the mask, a key with mask from another distribution passes with the honest probability minus the advantage of an explicit distinguisher (`no_relation_excludes_trapdoor`) |
+| `Bounded_Hint.thy` | Towards the repaired protocol (S2). Adaptive Hint-RLWE game where the adversary picks the hint coefficients after seeing `a`. A reduction that outputs short coefficients whenever the relation holds and ignores its challenge otherwise can be replaced by one whose coefficients are always short, with the same advantage (`hint_game_guard`, `rel_adversary_bounded`). So the explicit assumption can be the norm-bounded game |
 
 ## What is and is not proved
 
@@ -48,5 +49,5 @@ isabelle build -d <AFP>/thys -d isabelle FHE_KeyAttack
 ```
 
 Status (2026-12-13, Isabelle2026): `isabelle build -d isabelle FHE_KeyAttack` finishes
-with all six theories checked. The rest of FHE_DPHE (Laplace theories and later) is not
+with all seven theories checked. The rest of FHE_DPHE (Laplace theories and later) is not
 needed and was not yet building at that date.
