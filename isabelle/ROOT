@@ -37,3 +37,15 @@ session FHE_DPHE in DPHE = FHE_Security +
     Thm8_Counterexample
     UC_Composition
     CKKS_All_Adversaries
+
+session FHE_KeyAttack in KeyAttack = FHE_DPHE +
+  description "The trapdoor-key attack on the CKKS DPHE protocol in Z[X]/(X^N+1): recovery, SP-IND, no simulator, no witness relation helps."
+  options [timeout = 2400]
+  sessions
+    "HOL-Computational_Algebra"
+  theories
+    Leak_Attack
+    Trapdoor_Algebra
+    Negacyclic
+    Ring_Attack
+    No_Relation_Fix
