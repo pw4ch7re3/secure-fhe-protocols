@@ -129,6 +129,14 @@ end
 
 section \<open>The LWE instance\<close>
 
+context lwe_core
+begin
+
+lemma lossless_lwe_eval [simp]: "lossless_spmf (lwe_eval pk c cts)"
+  by (simp add: lwe_eval_def)
+
+end
+
 context lwe_scheme
 begin
 
@@ -137,9 +145,6 @@ lemma lossless_lwe_key_gen: "lossless_spmf err \<Longrightarrow> lossless_spmf l
 
 lemma lossless_lwe_enc [simp]: "lossless_spmf (lwe_enc pk m)"
   by (simp add: lwe_enc_def bits_def PiE_eq_empty_iff)
-
-lemma lossless_lwe_eval [simp]: "lossless_spmf (lwe_eval pk c cts)"
-  by (simp add: lwe_eval_def)
 
 theorem lwe_flooded_cpad_full:
   assumes bound: "\<And>pk. interaction_bounded_by (\<lambda>_. True) (\<A> pk) (enat k)"
