@@ -16,10 +16,11 @@ every key with a known trapdoor.
 
 | File | Content |
 |---|---|
+| `Attack_Prob.thy` | Probability helpers that depend only on FHE_Base: union bound for lists of independent samples (`prob_sequence_spmf_exists_le`) and the discrete Gaussian tail bound (`gaussian_tail`) |
 | `Leak_Attack.thy` | Scheme-independent. The stand-alone game SP-IND (`spind_adv`) and its relation to Def. 11 (`sender_private_imp_spind`). A message that leaks with probability 1 - delta loses SP-IND for every epsilon (`leak_spind_adv`, V4), admits no simulator (`leak_no_simulator`, V3) and is not a DP prediction (`leak_not_dp_prediction`, V5) |
 | `Trapdoor_Algebra.thy` | The algebra of the attack in any commutative ring (`trapdoor_recovers`, V1): from `f*ek1 = g` in R_Q1, `f` invertible in R_q0 and `g*r0 + f*r3` small, the receiver computes `c1` in R_q0 |
 | `Negacyclic.thy` | Z[X]/(X^N + 1) as integer polynomials with the canonical reduction `red` (existence and uniqueness of the representative below degree N). Product bound `red_mult_bnd`: the coefficients of `g*r` are at most `l1 g` times the sup norm of `r` |
-| `Ring_Attack.thy` | The protocol's second ciphertext component in the ring with discrete Gaussian `r0`, `r3`. `attack_hit`, `attack_miss`: recovery fails with probability at most `2 N Pr[|DG| > B]` when `2 (l1 f + l1 g) B < q1`. Then `attack_spind`, `attack_no_simulator`, `attack_not_dp_prediction` |
+| `Ring_Attack.thy` | The protocol's second ciphertext component in the ring with discrete Gaussian `r0`, `r3`. `attack_hit`, `attack_miss`: recovery fails with probability at most `2 N Pr[|DG| > B]` when `2 (l1 f + l1 g) B < q1`. Then `attack_spind`, `attack_no_simulator`, `attack_not_dp_prediction`. Special keys (V2): `zero_key_hit`, `zero_key_not_dp_prediction` (ek1 = 0, condition `2 B < q1`), `short_key_hit`, `short_key_not_dp_prediction` (short ek1 = u, condition `2 (l1 u + 1) B < q1`) |
 | `No_Relation_Fix.thy` | V6: for any relation and any honest witness computation that uses only the mask, a key with mask from another distribution passes with the honest probability minus the advantage of an explicit distinguisher (`no_relation_excludes_trapdoor`) |
 
 ## What is and is not proved
@@ -39,6 +40,13 @@ every key with a known trapdoor.
 
 ## Build
 
+The session's parent is FHE_Security. From FHE_DPHE it loads only `DP_Closeness` and
+`DPHE_Definition`; it does not depend on the Laplace theories of that session.
+
 ```
 isabelle build -d <AFP>/thys -d isabelle FHE_KeyAttack
 ```
+
+Status (2026-12-13, Isabelle2026): all six theories check. `DPHE_Definition.thy` needs
+the instantiation `advM = advM` in the last step of `composition_CDP_DPHE`; the check was
+run with that one-line change applied.

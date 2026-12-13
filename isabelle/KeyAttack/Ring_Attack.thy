@@ -42,27 +42,18 @@ proof -
   finally show ?thesis by (simp add: measure_spmf.emeasure_eq_measure)
 qed
 
-lemma prob_pair_union_le:
-  "prob (pair_spmf p q) {(x, y). x \<in> A \<or> y \<in> B} \<le> prob p A + prob q B"
-proof -
-  have "{(x, y). x \<in> A \<or> y \<in> B} = (A \<times> UNIV) \<union> (UNIV \<times> B)" by auto
-  then have "prob (pair_spmf p q) {(x, y). x \<in> A \<or> y \<in> B}
-             \<le> prob (pair_spmf p q) (A \<times> UNIV) + prob (pair_spmf p q) (UNIV \<times> B)"
-    by (simp add: measure_spmf.finite_measure_subadditive)
-  also have "\<dots> = prob p A * weight_spmf q + weight_spmf p * prob q B"
-    by (simp add: measure_pair_spmf_times weight_spmf_def)
-  also have "\<dots> \<le> prob p A + prob q B"
-    by (intro add_mono mult_left_le mult_left_le_one_le weight_spmf_le_1 weight_spmf_nonneg) simp_all
-  finally show ?thesis .
-qed
-
 lemma prob_compl_lossless:
   assumes "lossless_spmf p"
   shows "prob p {x. P x} = 1 - prob p {x. \<not> P x}"
 proof -
-  have "{x. P x} = space (measure_spmf p) - {x. \<not> P x}" by auto
-  then show ?thesis
-    using assms by (simp add: measure_spmf.finite_measure_compl lossless_spmf_def weight_spmf_def)
+  have 1: "{x. P x} = space (measure_spmf p) - {x. \<not> P x}"
+    by (auto simp: space_measure_spmf)
+  have 2: "prob p (space (measure_spmf p) - {x. \<not> P x})
+           = prob p (space (measure_spmf p)) - prob p {x. \<not> P x}"
+    by (rule measure_spmf.finite_measure_compl) simp
+  have 3: "prob p (space (measure_spmf p)) = 1"
+    using assms by (simp add: lossless_spmf_def weight_spmf_def space_measure_spmf)
+  show ?thesis by (simp only: 1 2 3)
 qed
 
 section \<open>The protocol in the ring\<close>
@@ -106,7 +97,7 @@ proof
   fix e c k m :: "int poly"
   assume sm: "small e"
   let ?x = "e + [:q1:] * c + [:q0:] * [:q1:] * k + P * m"
-  have rx: "red ?x = red e + smult q1 (red c) + smult (q0 * q1) (red k)"
+  have rx: "red ?x = red e + smult q1 (red c) + smult (q1 * q0) (red k)"
     by (simp add: red_add red_smult)
   have "dec ?x = red c + smult q0 (red k)"
   proof (rule poly_eqI)
@@ -114,11 +105,16 @@ proof
     show "coeff (dec ?x) i = coeff (red c + smult q0 (red k)) i"
     proof (cases "i < N")
       case True
-      have "coeff (red ?x) i = coeff (red e) i + q1 * (coeff (red c) i + q0 * coeff (red k) i)"
+      let ?z = "coeff (red c) i + q0 * coeff (red k) i"
+      have ce: "coeff (red ?x) i = coeff (red e) i + q1 * ?z"
         unfolding rx by (simp add: algebra_simps)
-      moreover have "2 * \<bar>coeff (red e) i\<bar> < q1" using sm by (simp add: small_def)
-      ultimately show ?thesis
-        using True by (simp add: coeff_dec round_div_q1)
+      have se: "2 * \<bar>coeff (red e) i\<bar> < q1" using sm by (simp add: small_def)
+      have "coeff (dec ?x) i = round (real_of_int (coeff (red ?x) i) / real_of_int q1)"
+        using True by (simp only: coeff_dec if_True)
+      also have "\<dots> = round (real_of_int (coeff (red e) i + q1 * ?z) / real_of_int q1)"
+        by (simp only: ce)
+      also have "\<dots> = ?z" by (rule round_div_q1[OF se])
+      finally show ?thesis by simp
     next
       case False
       have "low (red c + smult q0 (red k))" by (intro low_add low_smult) simp_all
@@ -154,7 +150,11 @@ definition noise :: "int poly spmf" where
   "noise = map_spmf Poly (sequence_spmf (replicate N (discrete_gaussian \<sigma>)))"
 
 lemma lossless_noise [simp]: "lossless_spmf noise"
-  by (simp add: noise_def)
+proof -
+  have "lossless_spmf (sequence_spmf (replicate N (discrete_gaussian \<sigma>)))"
+    by (rule lossless_sequence_spmf) auto
+  then show ?thesis by (simp add: noise_def)
+qed
 
 lemma low_noise: "r \<in> set_spmf noise \<Longrightarrow> low r"
   by (auto simp: noise_def low_def coeff_Poly_eq nth_default_def dest!: length_set_sequence_spmf)
@@ -222,14 +222,19 @@ definition guess :: "'\<theta> \<Rightarrow> int poly \<times> int poly \<Righta
   "guess \<theta> ct \<longleftrightarrow> alg.cong0 (finv * dec (f * snd ct)) (c1 \<theta>)"
 
 lemma lossless_sender_out [simp]: "lossless_spmf (sender_out \<theta>)"
-  by (auto simp: sender_out_def first)
+  by (simp add: sender_out_def first lossless_pair_spmfI split_def)
 
 definition bad :: "(int poly \<times> int poly) set" where
   "bad = {(r0, r3). r0 \<in> {r. \<not> bnd B r} \<or> r3 \<in> {r. \<not> bnd B r}}"
 
 lemma prob_bad: "prob (pair_spmf noise noise) bad \<le> 2 * real N * ptail B"
-  unfolding bad_def using prob_pair_union_le[of noise noise "{r. \<not> bnd B r}" "{r. \<not> bnd B r}"]
-    noise_tail[OF B(1)] by simp
+proof -
+  have eq: "bad = ({r. \<not> bnd B r} \<times> UNIV) \<union> (UNIV \<times> {r. \<not> bnd B r})"
+    unfolding bad_def by auto
+  have "prob (pair_spmf noise noise) bad \<le> prob noise {r. \<not> bnd B r} + prob noise {r. \<not> bnd B r}"
+    unfolding eq by (rule prob_pair_union_le)
+  then show ?thesis using noise_tail[OF B(1)] by linarith
+qed
 
 lemma good_recovers:
   assumes "(r0, r3) \<in> set_spmf (pair_spmf noise noise)" "(r0, r3) \<notin> bad"
@@ -241,35 +246,55 @@ proof -
     by (rule alg.trapdoor_recovers[OF td inv rep small_trapdoor_noise[OF l(1) b(1) l(2) b(2) B(2)]])
 qed
 
+lemma sender_out_bad:
+  assumes "\<And>r0 r3 a. (r0, r3) \<in> set_spmf (pair_spmf noise noise) \<Longrightarrow> (r0, r3) \<notin> bad
+             \<Longrightarrow> (a, rep (ek1 * r0 + r3 + [:q1:] * c1 \<theta>)) \<notin> A"
+  shows "prob (sender_out \<theta>) A \<le> prob (pair_spmf noise noise) bad"
+  unfolding sender_out_def
+proof (rule prob_bind_le_bad)
+  fix x
+  assume x: "x \<in> set_spmf (pair_spmf noise noise)" "x \<notin> bad"
+  obtain r0 r3 where e: "x = (r0, r3)" by (cases x)
+  show "set_spmf ((\<lambda>(r0, r3). bind_spmf (first \<theta> r0 r3)
+          (\<lambda>a. return_spmf (a, rep (ek1 * r0 + r3 + [:q1:] * c1 \<theta>)))) x) \<inter> A = {}"
+    using assms[of r0 r3] x unfolding e by auto
+qed
+
 theorem attack_miss_own:
   "prob (sender_out \<theta>) {ct. \<not> guess \<theta> ct} \<le> 2 * real N * ptail B"
 proof -
   have "prob (sender_out \<theta>) {ct. \<not> guess \<theta> ct} \<le> prob (pair_spmf noise noise) bad"
-    unfolding sender_out_def
-    by (rule prob_bind_le_bad) (auto simp: guess_def dest: good_recovers)
-  with prob_bad show ?thesis by simp
+  proof (rule sender_out_bad)
+    fix r0 r3 a
+    assume a: "(r0, r3) \<in> set_spmf (pair_spmf noise noise)" "(r0, r3) \<notin> bad"
+    show "(a, rep (ek1 * r0 + r3 + [:q1:] * c1 \<theta>)) \<notin> {ct. \<not> guess \<theta> ct}"
+      using good_recovers[OF a, of \<theta>] by (simp add: guess_def)
+  qed
+  with prob_bad show ?thesis by linarith
 qed
 
 theorem attack_hit:
   "1 - 2 * real N * ptail B \<le> prob (sender_out \<theta>) {ct. guess \<theta> ct}"
-  using attack_miss_own[of \<theta>] by (simp add: prob_compl_lossless[of "sender_out \<theta>" "guess \<theta>"])
+proof -
+  have "prob (sender_out \<theta>) {ct. guess \<theta> ct} = 1 - prob (sender_out \<theta>) {ct. \<not> guess \<theta> ct}"
+    by (rule prob_compl_lossless) simp
+  with attack_miss_own[of \<theta>] show ?thesis by linarith
+qed
 
 theorem attack_miss:
   assumes ne: "\<not> alg.cong0 (c1 \<theta>') (c1 \<theta>)"
   shows "prob (sender_out \<theta>') {ct. guess \<theta> ct} \<le> 2 * real N * ptail B"
 proof -
   have "prob (sender_out \<theta>') {ct. guess \<theta> ct} \<le> prob (pair_spmf noise noise) bad"
-    unfolding sender_out_def
-  proof (rule prob_bind_le_bad, clarify)
-    fix r0 r3
+  proof (rule sender_out_bad)
+    fix r0 r3 a
     assume a: "(r0, r3) \<in> set_spmf (pair_spmf noise noise)" "(r0, r3) \<notin> bad"
     have "\<not> alg.cong0 (finv * dec (f * rep (ek1 * r0 + r3 + [:q1:] * c1 \<theta>'))) (c1 \<theta>)"
       using good_recovers[OF a, of \<theta>'] ne alg.cong0_sym alg.cong0_trans by blast
-    then show "set_spmf (bind_spmf (first \<theta>' r0 r3)
-                 (\<lambda>a. return_spmf (a, rep (ek1 * r0 + r3 + [:q1:] * c1 \<theta>')))) \<inter> {ct. guess \<theta> ct} = {}"
-      by (auto simp: guess_def)
+    then show "(a, rep (ek1 * r0 + r3 + [:q1:] * c1 \<theta>')) \<notin> {ct. guess \<theta> ct}"
+      by (simp add: guess_def)
   qed
-  with prob_bad show ?thesis by simp
+  with prob_bad show ?thesis by linarith
 qed
 
 text \<open>V4: the stand-alone game is lost for every \<open>\<epsilon>\<close>.\<close>
@@ -305,6 +330,54 @@ theorem attack_not_dp_prediction:
   by (rule leak_not_dp_close[OF attack_hit attack_miss[OF ne] small])
 
 end
+
+section \<open>Special keys\<close>
+
+text \<open>The two simplest trapdoors.  For \<open>ek\<^sub>1 = 0\<close> take \<open>f = 1\<close>, \<open>g = 0\<close>; for a short
+  \<open>ek\<^sub>1 = u\<close> take \<open>f = 1\<close>, \<open>g = u\<close>.  In both cases the receiver simply rounds the second
+  component of the sender's message.\<close>
+
+lemma l1_zero [simp]: "l1 0 = 0"
+  by (simp add: l1_def)
+
+lemma l1_one [simp]: "l1 1 = 1"
+  by (simp add: l1_def)
+
+theorem zero_key_hit:
+  assumes rep: "\<And>x. alg.congQ (rep x) x"
+    and first: "\<And>\<theta> r0 r3. lossless_spmf (first \<theta> r0 r3)"
+    and B: "0 \<le> B" "2 * B < q1"
+  shows "1 - 2 * real N * ptail B \<le> prob (sender_out 0 c1 rep first \<theta>) {ct. guess c1 1 1 \<theta> ct}"
+  by (rule attack_hit[where g = 0, OF rep first])
+     (use B in simp_all)
+
+theorem zero_key_not_dp_prediction:
+  assumes rep: "\<And>x. alg.congQ (rep x) x"
+    and first: "\<And>\<theta> r0 r3. lossless_spmf (first \<theta> r0 r3)"
+    and B: "0 \<le> B" "2 * B < q1"
+    and ne: "\<not> alg.cong0 (c1 \<theta>') (c1 \<theta>)"
+    and small: "\<delta>' < 1 - (1 + exp \<epsilon>') * (2 * real N * ptail B)"
+  shows "\<not> dp_close \<epsilon>' \<delta>' (sender_out 0 c1 rep first \<theta>) (sender_out 0 c1 rep first \<theta>')"
+  by (rule attack_not_dp_prediction[where g = 0 and f = 1 and finv = 1, OF rep first])
+     (use B ne small in simp_all)
+
+theorem short_key_hit:
+  assumes rep: "\<And>x. alg.congQ (rep x) x"
+    and first: "\<And>\<theta> r0 r3. lossless_spmf (first \<theta> r0 r3)"
+    and B: "0 \<le> B" "2 * ((l1 u + 1) * B) < q1"
+  shows "1 - 2 * real N * ptail B \<le> prob (sender_out u c1 rep first \<theta>) {ct. guess c1 1 1 \<theta> ct}"
+  by (rule attack_hit[where g = u, OF rep first])
+     (use B in simp_all)
+
+theorem short_key_not_dp_prediction:
+  assumes rep: "\<And>x. alg.congQ (rep x) x"
+    and first: "\<And>\<theta> r0 r3. lossless_spmf (first \<theta> r0 r3)"
+    and B: "0 \<le> B" "2 * ((l1 u + 1) * B) < q1"
+    and ne: "\<not> alg.cong0 (c1 \<theta>') (c1 \<theta>)"
+    and small: "\<delta>' < 1 - (1 + exp \<epsilon>') * (2 * real N * ptail B)"
+  shows "\<not> dp_close \<epsilon>' \<delta>' (sender_out u c1 rep first \<theta>) (sender_out u c1 rep first \<theta>')"
+  by (rule attack_not_dp_prediction[where g = u and f = 1 and finv = 1, OF rep first])
+     (use B ne small in simp_all)
 
 section \<open>The tail of the sender's Gaussians\<close>
 

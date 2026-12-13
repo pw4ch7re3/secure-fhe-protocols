@@ -46,10 +46,12 @@ theorem leak_spind_adv:
   assumes hit: "1 - \<delta> \<le> prob p E" and miss: "prob q E \<le> \<delta>"
   shows "1 - (1 + exp \<epsilon>) * \<delta> \<le> spind_adv \<epsilon> p q (\<lambda>x. return_spmf (x \<in> E))"
 proof -
-  have "exp \<epsilon> * prob q E \<le> exp \<epsilon> * \<delta>"
+  have m: "exp \<epsilon> * prob q E \<le> exp \<epsilon> * \<delta>"
     using miss by (intro mult_left_mono) simp_all
-  with hit show ?thesis
-    by (simp add: spind_adv_def accept_event algebra_simps)
+  have e: "(1 + exp \<epsilon>) * \<delta> = \<delta> + exp \<epsilon> * \<delta>"
+    by (simp add: algebra_simps)
+  show ?thesis
+    unfolding spind_adv_def accept_event e using hit m by linarith
 qed
 
 corollary leak_not_cdp_close:

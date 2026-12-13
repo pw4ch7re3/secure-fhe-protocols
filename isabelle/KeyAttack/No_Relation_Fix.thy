@@ -32,7 +32,7 @@ definition dist_adv :: "'a spmf \<Rightarrow> 'a spmf \<Rightarrow> ('a \<Righta
 lemma pass_conv_accept: "pass R honest K = accept K (rel_dist R honest)"
 proof -
   have "accept K (rel_dist R honest) = prob (map_spmf (\<lambda>(st, w). R st w) (bind_spmf K honest)) {True}"
-    by (simp add: accept_conv_prob rel_dist_def map_bind_spmf o_def)
+    by (simp add: accept_conv_prob rel_dist_def[abs_def] map_bind_spmf o_def)
   also have "\<dots> = prob (bind_spmf K honest) {(st, w). R st w}"
     by (simp add: measure_map_spmf vimage_def split_def)
   finally show ?thesis by (simp add: pass_def)
