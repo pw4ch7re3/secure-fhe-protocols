@@ -42,6 +42,7 @@ session FHE_PIOP_Alg in PIOP = "HOL-Computational_Algebra" +
   theories
     Univariate_Checks
     PIOP_Batch
+    PIOP_Circuit
 
 session FHE_PIOP in "PIOP/Prob" = "HOL-Probability" +
   description "Soundness and completeness of the paper's PIOPs."
