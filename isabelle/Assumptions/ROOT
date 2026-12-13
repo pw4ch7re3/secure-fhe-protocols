@@ -1,0 +1,7 @@
+chapter FHE
+
+session FHE_Assumptions = Game_Based_Crypto +
+  description "Explicit hardness assumptions on evaluation keys (circular / key-dependent-message security)."
+  options [timeout = 600]
+  theories
+    Evk_Security
