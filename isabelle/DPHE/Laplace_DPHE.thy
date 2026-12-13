@@ -32,9 +32,9 @@ lemma abs_le_linf: "x \<in> set v \<Longrightarrow> \<bar>real_of_int x\<bar> \<
 
 lemma linf_add_le: "linf (map2 (+) u v) \<le> linf u + linf v"
 proof -
-  have "\<bar>real_of_int z\<bar> \<le> linf u + linf v" if "z \<in> set (map2 (+) u v)" for z
+  have "\<bar>real_of_int z\<bar> \<le> linf u + linf v" if z: "z \<in> set (map2 (+) u v)" for z
   proof -
-    obtain x y where xy: "(x, y) \<in> set (zip u v)" "z = x + y" using that by auto
+    obtain x y where xy: "(x, y) \<in> set (zip u v)" "z = x + y" using z by force
     have "\<bar>real_of_int z\<bar> \<le> \<bar>real_of_int x\<bar> + \<bar>real_of_int y\<bar>" using xy(2) by simp
     also have "\<dots> \<le> linf u + linf v"
       using xy(1) by (intro add_mono abs_le_linf) (auto dest: set_zip_leftD set_zip_rightD)
@@ -44,7 +44,7 @@ proof -
     by (subst linf_le_iff) (simp_all add: add_nonneg_nonneg linf_nonneg)
 qed
 
-lemma linf_diff_map2: "length u = length v \<Longrightarrow> map2 (-) (map2 (+) u v) u = v"
+lemma linf_diff_map2: "length u = length v \<Longrightarrow> map2 (-) (map2 (+) u v) u = (v :: int list)"
   by (induction u v rule: list_induct2) simp_all
 
 lemma l1_dist_le_linf:
@@ -58,7 +58,10 @@ next
   case (Cons x v y w)
   have h: "\<bar>real_of_int (x - y)\<bar> \<le> \<xi>" using Cons.prems[of 0] by simp
   have t: "l1_dist v w \<le> real (length v) * \<xi>"
-    by (rule Cons.IH) (use Cons.prems in \<open>auto dest: spec[where x = "Suc _"]\<close>)
+  proof (rule Cons.IH)
+    fix i assume "i < length v"
+    then show "\<bar>real_of_int (v ! i - w ! i)\<bar> \<le> \<xi>" using Cons.prems[of "Suc i"] by simp
+  qed
   have "l1_dist (x # v) (y # w) = \<bar>real_of_int (x - y)\<bar> + l1_dist v w" by (simp add: l1_dist_def)
   also have "\<dots> \<le> \<xi> + real (length v) * \<xi>" using h t by simp
   finally show ?case by (simp add: algebra_simps)
@@ -128,18 +131,21 @@ text \<open>
   exactly as in Theorem 5, with \<open>\<delta>\<^sub>M = 0\<close>.
 \<close>
 
-theorem (in dphe_model) thm9:
-  assumes M: "M = lap_M N \<tau> \<epsilon> f"
-    and st: "ro_stable adj N f \<xi>" and N: "0 < N" and \<tau>: "0 < \<tau>" and \<epsilon>: "0 < \<epsilon>"
-    and sp: "sender_private \<epsilon> adv"
+theorem thm9:
+  fixes real_exec :: "'\<theta> \<Rightarrow> 'adv \<Rightarrow> 'env \<Rightarrow> 'out spmf"
+    and ideal_pre :: "'sim \<Rightarrow> 'env \<Rightarrow> ('x \<times> 'st) spmf"
+    and ideal_post :: "'sim \<Rightarrow> 'env \<Rightarrow> 'st \<Rightarrow> int list \<Rightarrow> 'out spmf"
+  assumes st: "ro_stable adj N f \<xi>" and N: "0 < N" and \<tau>: "0 < \<tau>" and \<epsilon>: "0 < \<epsilon>"
+    and sp: "dphe_model.sender_private (lap_M N \<tau> \<epsilon> f) real_exec ideal_pre ideal_post \<epsilon> adv"
     and a: "adj \<theta> \<theta>'"
   shows "cdp_close ((2 + \<xi> / \<tau>) * \<epsilon>)
            (\<lambda>D. adv A Z \<theta> D + exp (\<epsilon> + \<xi> / \<tau> * \<epsilon>) * adv A Z \<theta>' D)
            (real_exec \<theta> A Z) (real_exec \<theta>' A Z)"
 proof -
-  have "dp_prediction (\<xi> / \<tau> * \<epsilon>) (\<lambda>_ _. 0)"
-    unfolding dp_prediction_const_iff M using lap_M_dp_prediction[OF st N \<tau> \<epsilon>] by blast
-  from composition_CDP_DPHE[OF sp this _ _ a, of 0 A Z]
+  interpret m: dphe_model adj "lap_M N \<tau> \<epsilon> f" real_exec ideal_pre ideal_post .
+  have "m.dp_prediction (\<xi> / \<tau> * \<epsilon>) (\<lambda>_ _. 0)"
+    unfolding m.dp_prediction_const_iff using lap_M_dp_prediction[OF st N \<tau> \<epsilon>] by blast
+  from m.composition_CDP_DPHE[OF sp this _ _ a, of 0 A Z]
   show ?thesis by (simp add: algebra_simps)
 qed
 
@@ -175,8 +181,16 @@ proof -
   have "ennreal (prob (bind_spmf p f) A) = (\<integral>\<^sup>+ x. emeasure (measure_spmf (f x)) A \<partial>measure_spmf p)"
     by (metis emeasure_bind_spmf measure_spmf.emeasure_eq_measure)
   also have "\<dots> \<le> (\<integral>\<^sup>+ x. ennreal c \<partial>measure_spmf p)"
-    using assms(1) by (intro nn_integral_mono_AE)
-       (simp add: AE_measure_spmf_iff measure_spmf.emeasure_eq_measure)
+  proof (rule nn_integral_mono_AE)
+    show "AE x in measure_spmf p. emeasure (measure_spmf (f x)) A \<le> ennreal c"
+      unfolding AE_measure_spmf_iff
+    proof
+      fix x assume x: "x \<in> set_spmf p"
+      have "prob (f x) A \<le> c" by (rule assms(1)[OF x])
+      then show "emeasure (measure_spmf (f x)) A \<le> ennreal c"
+        using c by (simp add: measure_spmf.emeasure_eq_measure)
+    qed
+  qed
   also have "\<dots> = ennreal c * emeasure (measure_spmf p) (space (measure_spmf p))" by simp
   also have "\<dots> \<le> ennreal c * 1"
     by (intro mult_left_mono) (simp_all add: measure_spmf.emeasure_space_le_1)
@@ -202,8 +216,9 @@ proof (rule prob_bind_spmf_le)
     assume "t \<in> set_spmf (lap_noise b (length fv))"
       and gt: "t \<in> {t. \<eta> < linf (map2 (-) (map2 (+) (map2 (+) fv e) t) fv)}"
     then have lt: "length t = length fv" by (simp add: length_set_lap_noise)
+    have l1: "length fv = length e" and l2: "length e = length t" using lt le(1) by simp_all
     have "map2 (-) (map2 (+) (map2 (+) fv e) t) fv = map2 (+) e t"
-      using lt le(1) by (induction fv e t rule: list_induct3) simp_all
+      using l1 l2 by (induction fv e t rule: list_induct3) simp_all
     then have "\<eta> < linf (map2 (+) e t)" using gt by simp
     also have "\<dots> \<le> linf e + linf t" by (rule linf_add_le)
     finally show "t \<in> {t. \<eta> - \<tau> < linf t}" using le(2) by simp
@@ -229,7 +244,13 @@ proof -
         \<le> real N * exp (- (real_of_int \<lfloor>\<eta> - \<tau>\<rfloor> + 1/2) / b)"
     using usefulness[OF b \<eta> E] N by simp
   also have "\<dots> \<le> real N * exp (- (\<eta> - \<tau> - 1/2) / b)"
-    using b by (intro mult_left_mono) (simp_all add: divide_right_mono)
+  proof -
+    have "- (real_of_int \<lfloor>\<eta> - \<tau>\<rfloor> + 1/2) \<le> - (\<eta> - \<tau> - 1/2)"
+      using real_of_int_floor_gt_diff_one[of "\<eta> - \<tau>"] by linarith
+    then have "- (real_of_int \<lfloor>\<eta> - \<tau>\<rfloor> + 1/2) / b \<le> - (\<eta> - \<tau> - 1/2) / b"
+      by (rule divide_right_mono) (use b in simp)
+    then show ?thesis by (intro mult_left_mono) simp_all
+  qed
   also have "- (\<eta> - \<tau> - 1/2) / b = - \<epsilon> * (\<eta> - \<tau> - 1/2) / (real N * \<tau>)"
     using N \<tau> \<epsilon> by (simp add: b_def field_simps)
   finally show ?thesis by (simp add: b_def)
@@ -254,46 +275,35 @@ theorem paper_usefulness_bound_fails:
 proof -
   show "\<forall>e \<in> set_spmf E. length e = N \<and> linf e \<le> \<tau>" by (simp add: E_def N_def \<tau>_def)
   have b: "real N * \<tau> / \<epsilon> = 4" by (simp add: N_def \<tau>_def \<epsilon>_def)
-  have out: "honest_out 4 fv E = map_spmf (\<lambda>t. map2 (+) [0] t) (lap_noise 4 1)"
-    by (simp add: honest_out_def fv_def E_def map_spmf_conv_bind_spmf)
-  have ev: "(\<lambda>t. map2 (+) [0] t) -` {y. \<eta> < linf (map2 (-) y fv)} \<inter> set_spmf (lap_noise 4 1)
-            \<subseteq> {t. \<eta> < linf t}"
-    by (auto simp: fv_def dest!: length_set_lap_noise simp: length_Suc_conv)
-  have ev2: "{t. \<eta> < linf t} \<inter> set_spmf (lap_noise 4 1)
-            \<subseteq> (\<lambda>t. map2 (+) [0] t) -` {y. \<eta> < linf (map2 (-) y fv)}"
-    by (auto simp: fv_def dest!: length_set_lap_noise simp: length_Suc_conv)
-  have "prob (honest_out 4 fv E) {y. \<eta> < linf (map2 (-) y fv)} = prob (lap_noise 4 1) {t. \<eta> < linf t}"
-  proof -
-    have "prob (lap_noise 4 1) ((\<lambda>t. map2 (+) [0] t) -` {y. \<eta> < linf (map2 (-) y fv)})
-          = prob (lap_noise 4 1) {t. \<eta> < linf t}"
-      using ev ev2 by (intro antisym prob_mono_support) auto
-    then show ?thesis by (simp add: out measure_map_spmf)
-  qed
-  also have "\<dots> = prob (rlap 4) {k. \<eta> < \<bar>real_of_int k\<bar>}"
-  proof -
-    have "lap_noise 4 1 = map_spmf (\<lambda>k. [k]) (rlap 4)"
-      by (simp add: lap_noise_def map_spmf_conv_bind_spmf)
-    then show ?thesis by (simp add: measure_map_spmf vimage_def \<eta>_def)
-  qed
+  have out: "honest_out 4 fv E = map_spmf (\<lambda>k. [k]) (rlap 4)"
+    by (simp add: honest_out_def fv_def E_def lap_noise_def map_spmf_conv_bind_spmf)
+  have pre: "(\<lambda>k. [k]) -` {y. \<eta> < linf (map2 (-) y fv)} = {k. \<eta> < \<bar>real_of_int k\<bar>}"
+    by (auto simp: fv_def max_def)
+  have "prob (honest_out 4 fv E) {y. \<eta> < linf (map2 (-) y fv)} = prob (rlap 4) {k. \<eta> < \<bar>real_of_int k\<bar>}"
+    by (simp only: out measure_map_spmf pre)
+  also have "\<dots> = exp (- (real_of_int \<lfloor>\<eta>\<rfloor> + 1/2) / 4)"
+    by (rule prob_rlap_tail) (simp_all add: \<eta>_def)
   also have "\<dots> = exp (- 5 / 8)"
-    by (subst prob_rlap_tail) (simp_all add: \<eta>_def)
+    by (simp add: \<eta>_def)
   finally have lhs: "prob (honest_out (real N * \<tau> / \<epsilon>) fv E) {y. \<eta> < linf (map2 (-) y fv)} = exp (- 5 / 8)"
-    by (simp add: b)
-  have rhs: "1/2 * exp (- \<epsilon> * (\<eta> - \<tau> - 1/2) / (real N * \<tau>)) = 1/2 * exp (- 1 / 8)"
+    by (simp only: b)
+  have rhs: "- \<epsilon> * (\<eta> - \<tau> - 1/2) / (real N * \<tau>) = - 1 / 8"
     by (simp add: N_def \<tau>_def \<epsilon>_def \<eta>_def)
-  have e2: "exp (1/2 :: real) < 2"
-  proof -
-    have "exp (1/2 :: real) * exp (1/2) = exp 1" by (simp add: exp_add[symmetric])
-    also have "\<dots> < 4" using e_less_272 by simp
-    finally have "exp (1/2 :: real) * exp (1/2) < 2 * 2" by simp
-    then show ?thesis by (metis exp_gt_zero less_le_trans linorder_not_less mult_mono order_less_imp_le)
-  qed
-  have "1/2 * exp (- 1 / 8 :: real) = exp (- 5 / 8) * (exp (1/2) / 2)"
-    by (simp add: exp_add[symmetric] field_simps)
-  also have "\<dots> < exp (- 5 / 8)" using e2 by simp
-  finally show "prob (honest_out (real N * \<tau> / \<epsilon>) fv E) {y. \<eta> < linf (map2 (-) y fv)}
+  have sq: "exp (1/2 :: real) ^ 2 = exp 1"
+    by (simp add: power2_eq_square exp_add[symmetric])
+  have "exp (1/2 :: real) ^ 2 < 2 ^ 2"
+    unfolding sq using e_less_272 by simp
+  then have e2: "exp (1/2 :: real) < 2"
+    by (rule power_less_imp_less_base) simp
+  have q: "exp (- 1 / 8 :: real) = exp (- 5 / 8) * exp (1/2)"
+    by (simp add: exp_add[symmetric])
+  have "exp (- 5 / 8 :: real) * exp (1/2) < exp (- 5 / 8) * 2"
+    using e2 by simp
+  then have "1/2 * exp (- 1 / 8 :: real) < exp (- 5 / 8)"
+    unfolding q by linarith
+  then show "prob (honest_out (real N * \<tau> / \<epsilon>) fv E) {y. \<eta> < linf (map2 (-) y fv)}
          > 1/2 * exp (- \<epsilon> * (\<eta> - \<tau> - 1/2) / (real N * \<tau>))"
-    using lhs rhs by simp
+    unfolding lhs rhs .
 qed
 
 end
