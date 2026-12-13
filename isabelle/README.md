@@ -38,6 +38,9 @@ isabelle build -D isabelle        # sessions FHE_Base and FHE_Security
 | `Games/GSW_Core` | GSW-style ciphertext matrices over Z_q with t^T C = m·t^T G + e; gadget matrix and binary decomposition; addition and multiplication C1·G⁻¹(C2) | **`ggood_mul`**: noise \|m1\|·E2 + N·E1 (N = (n+1)·l); **`good_evalc`**: invariant for arbitrary addition/multiplication circuits with public noise tags; **`gdec_good`** |
 | `Games/GSW_LP` | the GSW scheme on Lindner–Peikert keys (each column an LP encryption of 0, plaintext on the gadget); no evaluation key, so no circular-security assumption | `gsw_good_enc`, `gsw_good_eval`, `gsw_good_small`; Gaussian noise-flooding instance `gf` |
 | `Games/GSW_CPA` | IND-CPA from decision LWE: one LWE hop for the key, then N column hybrids (one LWE instance each); uniform columns hide m·G | **`gsw_sc_cpa`**; **`gsw_flooded_cpad`**: Adv^{IND-CPA-D} ≤ (k/2)·(2 + 2N LWE advantages) + 2·√(2πk·Emax²/σ²) for add/mul circuits |
+| `CKKS_Sec/CKKS_PKE` (session `FHE_CKKS_Sec`) | ring elements of Z_q[X]/(X^N+1) as reduced integer polynomials (`canon`, uniform `Ur`); decision ring-LWE game (`rlwe_real`/`rlwe_ideal`/`rlwe_adv`, k samples, common secret); coefficient-wise discrete Gaussian `gpoly σ` | `pcong_canon`, `canon_shift` (one-time pad on R_q); **`gpoly_bc`**: BC(e + D, D) ≥ exp(−πB²/σ²)^N for ‖e‖∞ ≤ B |
+| `CKKS_Sec/CKKS_Scheme` | CKKS-style public-key scheme: pk = (a·s + e, a), sk = −s, Enc(m) = (v·b + e0 + m, v·a + e1); circuits of additions and multiplications by public plaintext polynomials with public noise tags; reuses the CKKS noise library of `FHE_CKKS` | **`ck_good_enc`** (fresh noise ≤ N·Bv·Be + B0 + N·B1·Bs), **`ck_good_eval`**, **`ck_good_small`**; Gaussian noise-flooding instance `cf` |
+| `CKKS_Sec/CKKS_CPA` | reductions D1c (one RLWE sample, secret s) and D2c (two RLWE samples, secret v); lazy/eager sampling of the encryption randomness | **`ck_sc_cpa`**: Adv_dist^{sc-IND-CPA} ≤ four ring-LWE advantages (needs χ1 = χ0, the same error distribution for both ciphertext components); **`ck_flooded_cpad`**: Adv^{IND-CPA-D, flooded}(A) ≤ (k/2)·(four RLWE advantages) + 2·√(2πkN·Emax²/σ²) |
 
 The q-query hybrid in `Base/Prob_Hybrid` also has an invariant form (`exec_gpv_sd_close_inv`, `exec_gpv_eq_inv`).
 
@@ -55,7 +58,7 @@ The q-query hybrid in `Base/Prob_Hybrid` also has an invariant form (`exec_gpv_s
 ## Not yet in this stage
 
 Rényi divergence (multiplicative, not additive, loss), IND-CPA of the Regev instance (it needs the leftover hash lemma; the
-Lindner–Peikert instance avoids it), bootstrapping, and the CKKS-specific model are
+Lindner–Peikert instance avoids it), and bootstrapping (with an explicit circular-security assumption) are
 the next pieces for the noise-flooding and DPHE proofs of stage 3.
 
 ## Notes on the build machine
