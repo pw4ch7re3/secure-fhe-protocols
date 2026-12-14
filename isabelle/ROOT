@@ -169,3 +169,11 @@ session FHE_CKKS_Sec in CKKS_Sec = FHE_Security +
     CKKS_PKE
     CKKS_Scheme
     CKKS_CPA
+
+session FHE_UC_RLWE in UC_RLWE = FHE_DPHE_Inst +
+  description "UC-style sender's privacy of the repaired CKKS protocol from RLWE: FHE_KeyAttack.CKKS_UC combined with Theorem 1 (FHE_DPHE_Inst)."
+  options [timeout = 1200]
+  sessions
+    FHE_KeyAttack
+  theories
+    CKKS_UC_RLWE

@@ -63,7 +63,8 @@ every key with a known trapdoor.
   the environment, a proof system in place of the ideal proof functionality, receiver's
   privacy, and sequential composition of sessions with fresh setups. They assume a trusted
   setup (the simulator draws it with the trapdoor) and state the slack in terms of the
-  adaptive Hint-RLWE advantage (an assumption of FHE_DPHE), the soundness error,
+  adaptive Hint-RLWE advantage (session FHE_UC_RLWE replaces it by an RLWE advantage
+  plus the statistical term of Theorem 1), the soundness error,
   zero knowledge, IND-CPA of the witness encryption and hiding of the statement. Not
   covered: concurrent (interleaved) sessions and sessions that share one setup; a
   general-purpose UC framework with arbitrary outer protocols is not formalized. The
