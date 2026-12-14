@@ -89,6 +89,46 @@ session FHE_PIOP in "PIOP/Prob" = "HOL-Probability" +
     PIOP_Complete
     PIOP_HVZK_Compose
 
+session FHE_KeyAttack in KeyAttack = FHE_Security +
+  description "The trapdoor-key attack on the CKKS DPHE protocol in Z[X]/(X^N+1): recovery, SP-IND, no simulator, no witness relation helps."
+  options [timeout = 2400]
+  sessions
+    FHE_DPHE
+    "HOL-Computational_Algebra"
+  theories
+    Attack_Prob
+    Leak_Attack
+    Trapdoor_Algebra
+    Negacyclic
+    Ring_Attack
+    No_Relation_Fix
+    Bounded_Hint
+    Rounding_Mismatch
+    Witness_Extraction
+    Trapdoor_Extraction
+    RO_Instantiation
+    RO_Tightness
+    RO_Receiver
+    General_Impossibility
+    General_Compiler
+    UC_Style
+    UC_Adversaries
+    CKKS_UC
+    UC_Receiver
+    UC_Sessions
+    UC_Shared
+    L2_Attack
+
+session FHE_RoundNoise in RoundNoise = FHE_Security +
+  description "Repair (B) of the output mismatch in Theorem 8: M = round(f + t) with real f and real Laplace noise."
+  options [timeout = 2400]
+  sessions
+    FHE_DPHE
+    Differential_Privacy
+  theories
+    Rounded_Shift_Laplace
+    Rounded_Output_Privacy
+
 session FHE_HintRLWE in HintRLWE = FHE_Base +
   description "RLWE => Hint-RLWE (Theorem 1 of the reference paper, from KLSS23): Poisson summation for the Gaussian, smoothing, discrete Gaussian convolution, reduction."
   options [timeout = 2400]
@@ -130,3 +170,11 @@ session FHE_CKKS_Sec in CKKS_Sec = FHE_Security +
     CKKS_PKE
     CKKS_Scheme
     CKKS_CPA
+
+session FHE_UC_RLWE in UC_RLWE = FHE_DPHE_Inst +
+  description "UC-style sender's privacy of the repaired CKKS protocol from RLWE: FHE_KeyAttack.CKKS_UC combined with Theorem 1 (FHE_DPHE_Inst)."
+  options [timeout = 1200]
+  sessions
+    FHE_KeyAttack
+  theories
+    CKKS_UC_RLWE
