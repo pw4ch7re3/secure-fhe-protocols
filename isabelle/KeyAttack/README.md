@@ -36,6 +36,7 @@ every key with a known trapdoor.
 | `CKKS_UC.thy` | The repaired CKKS protocol of FHE_DPHE is a case of the locale `compiler` (sublocale `gc`), and its re-randomisation advantage equals the adaptive Hint-RLWE advantage of the reduction `red` (`gc_rr_adv`). Locale `ckks_uc` adds setup key, witness encryption and proof check: `ckks_uc_sender_private` (every adversary, simulator fixed before the environment, slack `e^eps * (Hint-RLWE advantage + soundness error)`), `ckks_uc_dp_prediction` (the paper's Theorem 9 for this protocol) |
 | `UC_Receiver.thy` | Receiver's privacy of the proof-carrying protocol (`uc_receiver_private`): the sender's view for two inputs differs by at most two zero-knowledge advantages, two IND-CPA advantages (adversary knows the simulation trapdoor) and one statement-hiding advantage, each for an explicit reduction (`zkA`, `cpaA`, `hideA`). `honest_no_abort`: with a complete proof system the honest run equals the run without proofs |
 | `UC_Sessions.thy` | Sequential composition by the hybrid argument (`sessions_close`): `k` sessions run by a stateful, adaptive environment are `k eps`-close with slack `beta * sum_{i<k} e^(i eps)`. Instance for the UC-style protocol with a fresh setup per session, both directions (`uc_sessions`, `uc_sessions'`) |
+| `UC_Shared.thy` | Sequential composition of sessions that share one setup key. Hybrid argument with a key in the state (`sessions_close_keyed`); the single-session step is the theorem of `UC_Adversaries` for an instance of the locale whose public key carries the whole key and the state reached so far (`inst`, `real_shared`, `ideal_shared`, `shared_single`). `uc_sessions_shared`, `uc_sessions_shared'`: `n eps` with slack `beta * sum_{i<n} e^(i eps)`, where `beta` bounds the single-session slack of that instance (soundness is then needed against provers that know the decryption trapdoor) |
 | `L2_Attack.thy` | V1 in its l2 form. Each coefficient of `g r0 + f r3` is a weighted sum of the 2N noise coefficients (`coeff_lin`), and the squared weights add up to `||g||_2^2 + ||f||_2^2` (`red_monom_mult`, `wt_sq_sum`: negacyclic multiplication is a signed permutation). For independent bounded noise with mean zero, Hoeffding's inequality (`weighted_hoeffding`) gives the failure bound `2 N exp(-q1^2 / (8 B^2 (||g||_2^2 + ||f||_2^2)))` (`not_small_le`, `l2_attack_hit`, `l2_attack_miss`) |
 
 ## What is and is not proved
@@ -61,12 +62,13 @@ every key with a known trapdoor.
 * The UC-style theorems (`UC_Style`, `UC_Adversaries`, `CKKS_UC`, `UC_Receiver`,
   `UC_Sessions`) cover: every adversary corrupting the receiver, a simulator fixed before
   the environment, a proof system in place of the ideal proof functionality, receiver's
-  privacy, and sequential composition of sessions with fresh setups. They assume a trusted
+  privacy, and sequential composition of sessions with fresh setups or with one shared
+  setup key. They assume a trusted
   setup (the simulator draws it with the trapdoor) and state the slack in terms of the
   adaptive Hint-RLWE advantage (session FHE_UC_RLWE replaces it by an RLWE advantage
   plus the statistical term of Theorem 1), the soundness error,
   zero knowledge, IND-CPA of the witness encryption and hiding of the statement. Not
-  covered: concurrent (interleaved) sessions and sessions that share one setup; a
+  covered: concurrent (interleaved) sessions; a
   general-purpose UC framework with arbitrary outer protocols is not formalized. The
   ideal functionality has the sender's input as a parameter, as in the paper, so there
   is no simulation for a corrupted sender beyond receiver's privacy.
@@ -84,5 +86,5 @@ isabelle build -d <AFP>/thys -d isabelle FHE_KeyAttack
 ```
 
 Status (2026-12-13, Isabelle2026): `isabelle build -d isabelle FHE_KeyAttack` finishes
-with all twenty-one theories checked. `CKKS_UC` loads `CKKS_Sender_Privacy` of FHE_DPHE, which
+with all twenty-two theories checked. `CKKS_UC` loads `CKKS_Sender_Privacy` of FHE_DPHE, which
 builds as well.

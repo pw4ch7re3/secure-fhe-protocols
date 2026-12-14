@@ -116,6 +116,7 @@ session FHE_KeyAttack in KeyAttack = FHE_Security +
     CKKS_UC
     UC_Receiver
     UC_Sessions
+    UC_Shared
     L2_Attack
 
 session FHE_RoundNoise in RoundNoise = FHE_Security +
